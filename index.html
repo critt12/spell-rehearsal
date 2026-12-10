@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ERv2HQ3D9m/niIbmSVzTzqslVSN9knoO+0h1YPDHqJQ='; style-src 'sha256-p8NdHs7gMtscfvTBM55U2uSkAnTeYOyx9aceg46waGM='; media-src 'self' blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CaQ1eKDBAjCHLFqB7xseQw/gytXZgUNl55Bb8B1lhkI='; style-src 'sha256-p8NdHs7gMtscfvTBM55U2uSkAnTeYOyx9aceg46waGM='; media-src 'self' blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
 <title>The Lost Lantern</title>
 <style>
 :root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
@@ -1163,7 +1163,8 @@ function drawWand(w,h,time) {
 
 function createForestRenderer(canvas) {
   const gl=canvas.getContext('webgl',{alpha:false,antialias:false});
-  if(!gl) return null;
+  const software=gl ? null : canvas.getContext('2d',{alpha:false});
+  if(!gl&&!software)return null;
   const vertex=`
   attribute vec3 aPos,aColor;
   uniform vec3 uEye,uOffset;
@@ -1197,17 +1198,21 @@ function createForestRenderer(canvas) {
     if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
     return shader;
   }
+  let pos,color,uniforms;
+  if(gl){
   const program=gl.createProgram();
   gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));
   gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const pos=gl.getAttribLocation(program,'aPos'),color=gl.getAttribLocation(program,'aColor');
-  const uniforms=Object.fromEntries(['Eye','Offset','Yaw','Pitch','Screen','Facing'].map(name=>[name,gl.getUniformLocation(program,'u'+name)]));
+  pos=gl.getAttribLocation(program,'aPos');color=gl.getAttribLocation(program,'aColor');
+  uniforms=Object.fromEntries(['Eye','Offset','Yaw','Pitch','Screen','Facing'].map(name=>[name,gl.getUniformLocation(program,'u'+name)]));
   gl.enableVertexAttribArray(pos); gl.enableVertexAttribArray(color);
   gl.enable(gl.DEPTH_TEST);
+  }
   function mesh(data){
+    if(!gl)return {data};
     const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
     return {buffer,count:data.length/6};
@@ -1299,6 +1304,7 @@ function createForestRenderer(canvas) {
   cone(wolf,0,.35,.76,.14,.5,leaf,5);
   cone(bolt,0,0,0,.14,.22,ember,6);
   const models={scenery:mesh(scenery),gate:mesh(gate),keeper:mesh(keeper),wolf:mesh(wolf),bolt:mesh(bolt)};
+  if(software)return drawForestSoftware(canvas,software,models);
   function draw(model,x=0,y=0,z=0,angle=0){
     gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);
     gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);
@@ -1328,6 +1334,75 @@ function createForestRenderer(canvas) {
       const d=(1-f)*7+.7;
       draw(models.bolt,x+Math.sin(yaw)*d,1.35+d*Math.sin(pitch),z-Math.cos(yaw)*d);
     }
+  };
+}
+
+function drawForestSoftware(canvas,context,models) {
+  function render(state) {
+    const width=Math.max(1,Math.min(720,canvas.clientWidth));
+    const height=Math.max(1,Math.round(width*canvas.clientHeight/Math.max(1,canvas.clientWidth)));
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+    const sky=context.createLinearGradient(0,0,0,height);
+    sky.addColorStop(0,'#233f41');sky.addColorStop(.58,'#4a6255');sky.addColorStop(1,'#293627');
+    context.fillStyle=sky;context.fillRect(0,0,width,height);
+    const sx=Math.sin(state.yaw),cz=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch);
+    const focal=height*.775;
+    const faces=[];
+    function collect(model,ox=0,oy=0,oz=0,angle=0) {
+      const {data}=model;
+      const sn=Math.sin(angle),cs=Math.cos(angle);
+      for(let i=0;i<data.length;i+=18){
+        const polygon=[];
+        for(let offset=i;offset<i+18;offset+=6){
+          const x=data[offset]*cs-data[offset+2]*sn+ox-state.x;
+          const y=data[offset+1]+oy-1.55;
+          const z=data[offset+2]*cs+data[offset]*sn+oz-state.z;
+          const forward=x*sx-z*cz;
+          polygon.push([x*cz+z*sx,y*cp-forward*sp,forward*cp+y*sp]);
+        }
+        if(polygon.every(point=>point[2]<.12)||polygon.every(point=>point[2]>39))continue;
+        const clipped=[];
+        for(let j=0;j<3;j++){
+          const current=polygon[j],next=polygon[(j+1)%3];
+          const currentInside=current[2]>=.12,nextInside=next[2]>=.12;
+          if(currentInside)clipped.push(current);
+          if(currentInside!==nextInside){
+            const k=(.12-current[2])/(next[2]-current[2]);
+            clipped.push([current[0]+(next[0]-current[0])*k,current[1]+(next[1]-current[1])*k,.12]);
+          }
+        }
+        const points=clipped.map(([x,y,z])=>[width/2+focal*x/z,height/2-focal*y/z]);
+        if(points.every(p=>p[0]<0)||points.every(p=>p[0]>width)||points.every(p=>p[1]<0)||points.every(p=>p[1]>height))continue;
+        const depth=clipped.reduce((total,p)=>total+p[2],0)/clipped.length;
+        const fog=Math.min(.8,depth/38);
+        const color=[.2,.31,.26].map((base,n)=>Math.round((data[i+3+n]*(1-fog)+base*fog)*255));
+        faces.push({points,depth,color});
+      }
+    }
+    collect(models.scenery);
+    if(state.stage<2)collect(models.gate);
+    collect(models.keeper,-2.1,0,8);
+    if(state.stage===2&&state.wolfHp>0)collect(models.wolf,state.wolfX,state.tell>0?.1:0,state.wolfZ,
+      Math.atan2(state.wolfX-state.x,state.wolfZ-state.z));
+    if(state.effect?.kind==='Kindle'){
+      const d=(1-Math.min(1,state.effect.timer/.24))*7+.7;
+      collect(models.bolt,state.x+sx*d,1.35+d*sp,state.z-cz*d);
+    }
+    faces.sort((a,b)=>b.depth-a.depth);
+    for(const {points,color} of faces){
+      context.fillStyle='rgb('+color.join(',')+')';
+      context.beginPath();context.moveTo(...points[0]);
+      for(const point of points.slice(1))context.lineTo(...point);
+      context.closePath();context.fill();
+    }
+  }
+  let previous=0, lastKey='';
+  return state=>{
+    const now=performance.now();
+    const key=[state.x,state.z,state.yaw,state.pitch,state.stage,state.wolfX,state.wolfZ,
+      state.wolfHp,state.tell,state.effect?.timer,canvas.clientWidth,canvas.clientHeight].join(',');
+    if(key===lastKey||now-previous<40)return;
+    previous=now;lastKey=key;render(state);
   };
 }
 
