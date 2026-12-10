@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JMuwxwZ1mTEin5d9F3CgNiPvcoeliM0wHW6Ipm1lxVk='; style-src 'sha256-0CvT6ObkG7jbpfpXrPufbPRkxAagvdrS0SG5OSj5Aog='; media-src blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vdfAn/TRtcs1iOhTd7hsM/fsB3vvqI1gKwySMQhiu0U='; style-src 'sha256-MlCy/EHeqs7ItwIZR4d334IW1fV6L/fQcsy4QGgB/ik='; media-src blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Spell Rehearsal</title>
 <style>
 :root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
@@ -27,9 +27,28 @@ button:disabled { opacity: .55; cursor: default; }
 video { display: block; width: 100%; margin: .75rem 0; cursor: crosshair; }
 #camera-controls { display: flex; gap: .5rem; flex-wrap: wrap; }
 input { display: block; margin: .75rem 0; max-width: 100%; }
+.quest { border: 1px solid #536451; border-radius: 1rem; padding: 1.1rem; margin: 1.2rem 0; }
+.quest h2 { margin: 0; font: 1.6rem Georgia; }
+.quest-scene { min-height: 8rem; display: grid; place-items: center; overflow: hidden;
+  border-radius: .75rem; margin: .8rem 0; background: radial-gradient(ellipse at bottom, #253b33, #101916 72%); }
+.lantern { width: 2.2rem; height: 3rem; border: 3px solid #bfa579; border-radius: .9rem .9rem .55rem .55rem;
+  background: #27281d; box-shadow: 0 0 0 .3rem #161b15; transition: background .2s, box-shadow .2s; }
+.quest[data-stage="1"] .lantern, .quest[data-stage="2"] .lantern {
+  background: #ffdb82; box-shadow: 0 0 1.5rem .35rem #f2b75c, 0 0 4rem 1.6rem #6e4b21; }
+.quest[data-stage="2"] .quest-scene { background: radial-gradient(ellipse at bottom, #7e6239, #263f33 74%); }
+#quest-status { min-height: 0; margin: .65rem 0; }
+#live-frame::after { content: ''; position: absolute; inset: 12%; border: 1px dashed #f1cb7f;
+  border-radius: .65rem; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .lantern { transition: none; } }
 </style>
 <main>
 <h1>Spell Rehearsal</h1>
+<section class="quest" id="quest" data-stage="-1" aria-labelledby="quest-title">
+<h2 id="quest-title">The Lost Lantern</h2>
+<div class="quest-scene" aria-hidden="true"><div class="lantern"></div></div>
+<output id="quest-status" role="status">Restore the lantern and open the forest gate.</output>
+<button id="quest-start" type="button">Start adventure</button>
+</section>
 <p>Draw the guide in one stroke, starting at the gold dot. These are practice gestures for the home station.</p>
 <label for="spell">Practice spell</label>
 <select id="spell"><option>Lumos</option><option>Nox</option></select>
@@ -42,10 +61,10 @@ input { display: block; margin: .75rem 0; max-width: 100%; }
 <output id="result" aria-live="polite">Practice runs on screen. The wand trigger is unavailable.</output>
 <section id="live-mode" aria-labelledby="live-heading">
 <h2 id="live-heading">Live camera casting</h2>
-<p>Set the iPad on a steady surface. Aim the rear camera at a plain wall. Keep faces and bodies out of the frame and move just your hand or wand.</p>
+<p>Set the iPad on a steady surface. Aim the rear camera at a plain wall. Keep faces and bodies out of frame. Cast inside the guide with just your hand or wand.</p>
 <div id="live-controls">
 <button id="live-start" type="button">Enable camera</button>
-<button id="live-cast" type="button" disabled>Start spell</button>
+<button id="live-cast" type="button" disabled>Ready to cast</button>
 <button id="live-stop" type="button" disabled>Stop camera</button>
 </div>
 <p class="privacy">Camera only. Frames are processed on this iPad and discarded. The camera turns off when you leave this page or after 60 seconds.</p>
@@ -142,6 +161,39 @@ const start = document.querySelector('#start');
 const result = document.querySelector('#result');
 let active = null;
 let points = [];
+const quest = document.querySelector('#quest');
+const questStatus = document.querySelector('#quest-status');
+const questStart = document.querySelector('#quest-start');
+const questSpells = ['Lumos', 'Nox'];
+const questMessages = [
+  'The forest trail is dark. Cast Lumos to light the lantern.',
+  'The lantern reveals a rune. Trace Nox to open the gate.',
+  'The gate is open. You restored the path through the forest.'
+];
+let questStage = -1;
+
+function updateQuest() {
+  const activeQuest = questStage >= 0 && questStage < questSpells.length;
+  quest.dataset.stage = questStage;
+  questStatus.textContent = questMessages[questStage];
+  questStart.textContent = activeQuest ? 'Restart adventure' : 'Play again';
+  spell.disabled = activeQuest;
+  if (activeQuest) spell.value = questSpells[questStage];
+  showGuide();
+}
+
+questStart.addEventListener('click', () => {
+  cancelCast();
+  if (liveStream) liveStatus.textContent = 'Camera on. Tap Ready to cast for the first spell.';
+  questStage = 0;
+  updateQuest();
+});
+
+function advanceQuest(match) {
+  if (questStage < 0 || questStage >= questSpells.length || match !== questSpells[questStage]) return;
+  questStage++;
+  updateQuest();
+}
 
 function showGuide() {
   const shape = templates[spell.value];
@@ -152,9 +204,11 @@ function showGuide() {
   result.textContent = spell.value === 'Lumos' ? 'Trace the circle clockwise.' : 'Start at the bottom left and trace up, down, then up.';
 }
 
-function report(path) {
+function report(path, advancesAdventure = false) {
   const match = recognize(path);
-  result.textContent = match ? 'Recognized ' + match + (match === spell.value ?
+  const selected = spell.value;
+  if (match && advancesAdventure) advanceQuest(match);
+  result.textContent = match ? 'Recognized ' + match + (match === selected ?
     ' in practice.' : '. Select that guide or try the current gesture again.') :
     'No spell recognized. Follow the guide from the gold dot.';
 }
@@ -190,7 +244,7 @@ pad.addEventListener('pointerup', event => {
     result.textContent = 'Draw a larger stroke.';
     return;
   }
-  report(points);
+  report(points, true);
 });
 pad.addEventListener('lostpointercapture', () => {
   if (active !== null) {
@@ -297,13 +351,18 @@ let baseline = null;
 let motion = [];
 let castAt = 0;
 let castName = '';
+let firstMotionAt = 0;
+let lastMotionAt = 0;
+let previousCursor = null;
 
 function motionCenter(reference, current, width, height) {
+  const marginX = Math.max(2, Math.floor(width * 0.12));
+  const marginY = Math.max(2, Math.floor(height * 0.12));
   let xSum = 0;
   let ySum = 0;
   let changed = 0;
-  for (let y = 2; y < height - 2; y++) {
-    for (let x = 2; x < width - 2; x++) {
+  for (let y = marginY; y < height - marginY; y++) {
+    for (let x = marginX; x < width - marginX; x++) {
       const offset = (y * width + x) * 4;
       const diff = Math.abs(reference[offset] - current[offset]) +
         Math.abs(reference[offset + 1] - current[offset + 1]) +
@@ -321,14 +380,12 @@ function motionCenter(reference, current, width, height) {
 function stopCamera(message = 'Camera off.') {
   cameraRequest++;
   clearTimeout(cameraTimer);
-  clearInterval(captureTimer);
+  cancelCast();
   liveStream?.getTracks().forEach(track => track.stop());
   liveStream = null;
   liveVideo.srcObject = null;
   liveFrame.hidden = true;
   traceContextClear();
-  baseline = null;
-  motion = [];
   liveStart.disabled = false;
   liveStop.disabled = true;
   liveCast.disabled = true;
@@ -380,7 +437,7 @@ liveStart.addEventListener('click', async () => {
     clearTimeout(cameraTimer);
     cameraTimer = setTimeout(() => stopCamera('Camera off after 60 seconds.'), 60000);
     liveCast.disabled = false;
-    liveStatus.textContent = 'Camera on. Clear the frame, select a practice spell, then tap Start spell.';
+    liveStatus.textContent = 'Camera on. Clear the frame, select a practice spell, then tap Ready to cast.';
   } catch (error) {
     if (request !== cameraRequest) return;
     stopCamera(error.name === 'NotAllowedError' ?
@@ -395,31 +452,70 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => stopCamera());
 
-liveCast.addEventListener('click', () => {
-  if (!liveStream) return;
-  liveCast.disabled = true;
+function cancelCast() {
+  clearInterval(captureTimer);
   baseline = null;
   motion = [];
+  firstMotionAt = 0;
+  lastMotionAt = 0;
+  previousCursor = null;
+  pixelContext.clearRect(0, 0, pixels.width, pixels.height);
+  liveCast.disabled = !liveStream;
+}
+
+liveCast.addEventListener('click', () => {
+  if (!liveStream) return;
+  cancelCast();
+  liveCast.disabled = true;
   castName = spell.value;
-  castAt = performance.now() + 2000;
+  castAt = performance.now() + 1600;
   traceContextClear();
-  liveStatus.textContent = 'Clear the frame. Casting starts in 2 seconds.';
+  liveStatus.textContent = 'Clear the frame. Get ready to cast.';
   captureTimer = setInterval(sampleMotion, 50);
 });
 
+function matchMotion() {
+  if (motion.length < 8) return null;
+  const xs = motion.map(point => point[0]);
+  const ys = motion.map(point => point[1]);
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  if (span < 14) return null;
+  if (castName === 'Lumos' && Math.hypot(motion[0][0] - motion.at(-1)[0],
+      motion[0][1] - motion.at(-1)[1]) > span * 0.3) return null;
+  return recognize(motion);
+}
+
+function finishCast(match) {
+  cancelCast();
+  if (match === castName) {
+    advanceQuest(match);
+    liveStatus.textContent = match + ' recognized. ' +
+      (questStage === questSpells.length ? 'Adventure complete.' : 'Ready for another cast.');
+    return;
+  }
+  liveStatus.textContent = 'No match. Try a larger, slower gesture inside the frame.';
+}
+
+function renderMotion() {
+  trailContext.clearRect(0, 0, trail.width, trail.height);
+  trailContext.strokeStyle = '#ffdf94';
+  trailContext.lineWidth = 2;
+  trailContext.beginPath();
+  trailContext.moveTo(...motion[0]);
+  for (const point of motion.slice(1)) trailContext.lineTo(...point);
+  trailContext.stroke();
+  if (!previousCursor) return;
+  trailContext.fillStyle = '#fff5cb';
+  trailContext.beginPath();
+  trailContext.arc(...previousCursor, 2.7, 0, Math.PI * 2);
+  trailContext.fill();
+}
+
 function sampleMotion() {
-  const elapsed = performance.now() - castAt;
-  if (elapsed >= 3100) {
-    clearInterval(captureTimer);
-    liveCast.disabled = false;
-    const width = motion.length ? Math.max(...motion.map(p => p[0])) - Math.min(...motion.map(p => p[0])) : 0;
-    const height = motion.length ? Math.max(...motion.map(p => p[1])) - Math.min(...motion.map(p => p[1])) : 0;
-    const match = motion.length >= 8 && Math.max(width, height) >= 14 ? recognize(motion) : null;
-    baseline = null;
-    motion = [];
-    pixelContext.clearRect(0, 0, pixels.width, pixels.height);
-    liveStatus.textContent = match === castName ? castName + ' recognized on the iPad.' :
-      'No match. Try a larger motion with just your hand visible, or use finger tracing.';
+  const now = performance.now();
+  const elapsed = now - castAt;
+  if (elapsed >= 4600 || (lastMotionAt && now - lastMotionAt > 750)) {
+    finishCast(matchMotion());
     return;
   }
   if (elapsed < 0 || liveVideo.readyState < 2) return;
@@ -431,17 +527,23 @@ function sampleMotion() {
     return;
   }
   const point = motionCenter(baseline, frame, pixels.width, pixels.height);
-  if (!point) return;
-  const previous = motion.at(-1);
-  if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 1) return;
+  if (!point) {
+    if (previousCursor && now - lastMotionAt > 250) {
+      previousCursor = null;
+      renderMotion();
+      liveStatus.textContent = 'Tracking lost. Bring your hand back into the frame.';
+    }
+    return;
+  }
+  if (!previousCursor) liveStatus.textContent = 'Tracking ' + castName + '…';
+  previousCursor = point;
+  const last = motion.at(-1);
+  if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < 1) return;
   motion.push(point);
-  trailContext.strokeStyle = '#ffdf94';
-  trailContext.lineWidth = 2;
-  if (!previous) return;
-  trailContext.beginPath();
-  trailContext.moveTo(...previous);
-  trailContext.lineTo(...point);
-  trailContext.stroke();
+  firstMotionAt ||= now;
+  lastMotionAt = now;
+  renderMotion();
+  if (now - firstMotionAt >= 350 && matchMotion() === castName) finishCast(castName);
 }
 showGuide();
 </script>
