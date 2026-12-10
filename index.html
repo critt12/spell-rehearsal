@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FKda0pUhdOFI705gEgOtnabY2smEPdY3DWEDwJUKG6A='; style-src 'sha256-nXDAFue2Vb4IB143uOncYOnOuTnLSv5LKbTR98ipegk='; media-src 'self' blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ERv2HQ3D9m/niIbmSVzTzqslVSN9knoO+0h1YPDHqJQ='; style-src 'sha256-p8NdHs7gMtscfvTBM55U2uSkAnTeYOyx9aceg46waGM='; media-src 'self' blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
 <title>The Lost Lantern</title>
 <style>
 :root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
@@ -56,6 +56,39 @@ main { max-width: 55rem; }
 #cinematic h2 { margin: .2rem 0; font: 1.8rem Georgia; }
 #cinematic-video { background: #0b100e; border-radius: .6rem; aspect-ratio: 16 / 9; object-fit: contain; cursor: default; }
 #cinematic-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+body.playing-forest { overflow: hidden; }
+#forest-game { position: fixed; z-index: 5; inset: 0; overflow: hidden; isolation: isolate; background: #0a1819; color: #fff3d5; }
+#forest-view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.forest-top, .forest-bottom { position: absolute; inset-inline: 0; display: flex; justify-content: space-between; gap: .65rem; padding: .8rem max(1rem,env(safe-area-inset-right)) .8rem max(1rem,env(safe-area-inset-left)); pointer-events: none; }
+.forest-top { top: 0; padding-top: max(.8rem,env(safe-area-inset-top)); background: linear-gradient(#05100ddf, transparent); }
+.forest-bottom { bottom: 0; align-items: end; padding-bottom: max(.8rem,env(safe-area-inset-bottom)); background: linear-gradient(transparent,#071210bd); }
+.forest-top h2, #forest-ending h2 { font: 1.6rem Georgia,serif; margin: 0; }
+.forest-top p { margin: .22rem 0; font-size: .94rem; }
+.forest-tools, .forest-spells { display: flex; align-items: center; gap: .45rem; }
+.forest-tools button, .forest-bottom button, #forest-stick { pointer-events: auto; touch-action: none; }
+.forest-spells button, #forest-act { min-height: 48px; }
+#forest-stick { display: grid; place-items: center; width: clamp(66px,13vw,109px); aspect-ratio: 1; border: 1px solid #c9d4ad96; border-radius: 50%; background: #132320aa; color: #f6edd0; font-size: .84rem; }
+#forest-stick.active { background: #395342b5; }
+#forest-aim { position: absolute; width: 8px; height: 8px; border: 1px solid #f2e9cfbd; border-radius: 50%; top: 50%; left: 50%; translate: -50% -50%; pointer-events: none; }
+#forest-marker { position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none; padding: .2rem .43rem; border: 1px solid #d8ac65; border-radius: .35rem; color: #ffe7a7; background: #12211fdb; font-size: .78rem; white-space: nowrap; }
+.forest-message { position: absolute; left: 50%; bottom: clamp(5.2rem,17vh,8rem); width: min(78vw,31rem); translate: -50% 0; text-align: center; padding: .5rem .7rem; border-radius: .55rem; background: #101a17e8; pointer-events: none; font-size: .95rem; }
+.forest-center { display: grid; justify-items: center; }
+#forest-health { display: flex; gap: .55rem; text-align: center; font-size: .75rem; }
+#forest-health label { width: clamp(4rem,12vw,8rem); }
+#forest-health progress { width: 100%; accent-color: #eab56d; }
+#forest-camera-panel, #forest-ending { position: absolute; z-index: 2; top: 4.5rem; right: 1rem; width: min(21rem, calc(100vw - 2rem)); max-height: 55vh; overflow: auto; background: #12211fed; border: 1px solid #7e9780; border-radius: .8rem; padding: .65rem; box-sizing: border-box; }
+#forest-camera-panel #live-mode { border: 0; margin: .3rem 0; }
+#forest-camera-panel #live-mode h2, #forest-camera-panel #live-mode > p:not(.privacy) { display: none; }
+#forest-camera-panel #live-mode p, #forest-camera-panel #live-status { font-size: .8rem; margin: .45rem 0; min-height: 0; }
+#forest-camera-panel #live-frame { max-width: 12rem; }
+#forest-ending { inset: 50% auto auto 50%; translate: -50% -50%; text-align: center; padding: 1rem; }
+@media (orientation: portrait) { .forest-tools, .forest-spells { flex-direction: column; align-items: stretch; } .forest-message { bottom: 8rem; } }
+
+#forest-game::after { content: ''; pointer-events: none; position: absolute; inset: 0; box-shadow: inset 0 0 3rem #08141070; }
+#forest-game.ward-raised::after { box-shadow: inset 0 0 2rem .35rem #87d8cbab; }
+#forest-wand { position: absolute; bottom: -9%; right: 23%; height: 39%; width: clamp(7px,1.1vw,13px); z-index: 0;
+  border-radius: 70% 70% 18% 18%; transform: rotate(-33deg); transform-origin: bottom;
+  background: linear-gradient(90deg,#251b14,#a87c52 58%,#453121); box-shadow: 1px 2px 4px #1118; pointer-events:none; }
 </style>
 <main>
 <h1>The Lost Lantern</h1>
@@ -64,7 +97,7 @@ main { max-width: 55rem; }
 <li>Lantern Trail</li><li>Glass Mire</li><li>Hollow Crown</li>
 </ol>
 <h2 id="quest-title">The last light</h2>
-<div class="quest-scene">
+<div class="quest-scene" id="legacy-scene" hidden>
 <canvas id="first-person" width="576" height="324" role="img" aria-label="First-person view of the campaign world"></canvas>
 </div>
 <p id="world-hint"></p>
@@ -81,14 +114,15 @@ main { max-width: 55rem; }
 <p id="battle-intent" hidden></p>
 <output id="quest-status" role="status">The Hollow Crown swallowed the road lights. Carry the last lantern into the forest and bring the lights home.</output>
 <div id="battle-spells" hidden>
-<button type="button" data-spell="Lumos" aria-pressed="true">Lumos · Light strike</button>
-<button type="button" data-spell="Nox" aria-pressed="false">Nox · Ward and counter</button>
+<button type="button" data-spell="Lumos" aria-pressed="true">Kindle · Light strike</button>
+<button type="button" data-spell="Nox" aria-pressed="false">Hushward · Ward and counter</button>
 </div>
 <button id="quest-start" type="button">Begin journey</button>
+<button id="open-forest" type="button" hidden>Enter 3D Lantern Trail</button>
 </section>
 <p>Draw the spell in one stroke from the gold dot, or use live camera casting below.</p>
 <label for="spell">Practice spell</label>
-<select id="spell"><option>Lumos</option><option>Nox</option></select>
+<select id="spell"><option value="Lumos">Kindle</option><option value="Nox">Hushward</option></select>
 <svg id="pad" viewBox="0 0 360 280" aria-label="Touch drawing area for the selected practice spell">
   <polyline class="guide" id="guide"></polyline>
   <circle id="start" r="6" fill="#f1cb7f"></circle>
@@ -144,6 +178,27 @@ main { max-width: 55rem; }
 <button id="cinematic-play" type="button" hidden>Play scene</button>
 </div>
 </dialog>
+<section id="forest-game" hidden aria-label="Lantern Trail game">
+<canvas id="forest-view" aria-label="First-person forest"></canvas>
+<header class="forest-top"><div><h2>Lantern Trail</h2><p id="forest-objective"></p></div>
+<div class="forest-tools"><button id="forest-camera" type="button">Camera</button><button id="forest-exit" type="button">Pause &amp; exit</button></div></header>
+<div id="forest-wand" aria-hidden="true"></div>
+<div id="forest-aim" aria-hidden="true"></div>
+<div id="forest-marker" hidden></div>
+<div class="forest-message" id="forest-message" role="status"></div>
+<div class="forest-bottom">
+<div id="forest-stick" aria-label="Drag to walk" role="group"><span>Move</span></div>
+<div class="forest-center">
+<div id="forest-health" hidden><label>Your health <progress id="forest-player" value="5" max="5"></progress></label>
+<label>Briar Wolf <progress id="forest-foe" value="6" max="6"></progress></label></div>
+<button id="forest-act" type="button" hidden>Talk</button>
+</div>
+<div class="forest-spells"><button id="forest-ward" type="button" disabled>Hushward</button><button id="forest-light" type="button" disabled>Kindle</button></div>
+</div>
+<aside id="forest-camera-panel" hidden><button id="forest-close-camera" type="button">Close camera controls</button>
+<label for="forest-camera-spell">Camera spell</label> <select id="forest-camera-spell"><option value="Lumos">Kindle</option><option value="Nox">Hushward</option></select></aside>
+<div id="forest-ending" hidden><h2>The path is open</h2><p>The Briar Wolf retreats and its stolen flame returns to the lantern. The keeper has marked the way to Glass Mire.</p><button id="forest-onward" type="button">Continue journey</button></div>
+</section>
 </main>
 <script>
 'use strict';
@@ -216,7 +271,7 @@ const battleSpells = document.querySelector('#battle-spells');
 const campaignKey = 'lost-lantern-campaign-v1';
 const chapters = [
   {name: 'Lantern Trail', area: 'trail', beast: 'Briar Wolf', health: 6, heavy: 3,
-    opening: 'The last lantern has gone dark. Cast Lumos to see what is blocking the trail.',
+    opening: 'The last lantern has gone dark. Cast Kindle to see what is blocking the trail.',
     entry: 'A Briar Wolf steps out of the thorns. Defeat it to find the path to the mire.'},
   {name: 'Glass Mire', area: 'mire', beast: 'Mire Golem', health: 8, heavy: 4,
     entry: 'A stone guardian rises between the stepping stones. Its chest holds a stolen flame.'},
@@ -268,6 +323,7 @@ function enemyCharges(turn) {
 function renderCampaign(message) {
   if (!campaign) return;
   const chapter = chapters[campaign.chapter];
+  document.querySelector('#legacy-scene').hidden=false;
   const fighting = campaign.phase === 'fight';
   const displayBattle = fighting || campaign.phase === 'lost';
   quest.dataset.area = chapter.area;
@@ -281,8 +337,8 @@ function renderCampaign(message) {
   const intent = document.querySelector('#battle-intent');
   intent.hidden = !fighting;
   intent.textContent = enemyCharges(campaign.turn) ?
-    chapter.beast + ' is winding up a heavy attack. Cast Nox to block and counter.' :
-    chapter.beast + ' is exposed. Cast Lumos to strike.';
+    chapter.beast + ' is winding up a heavy attack. Cast Hushward to block and counter.' :
+    chapter.beast + ' is exposed. Cast Kindle to strike.';
   document.querySelector('#player-meter').value = campaign.hp;
   document.querySelector('#player-health').textContent = 'Your health ' + campaign.hp + '/10';
   const enemy = document.querySelector('#beast-meter');
@@ -294,6 +350,7 @@ function renderCampaign(message) {
   questStart.textContent = {won: 'Travel onward', lost: 'Retry chapter',
     complete: 'Play campaign again'}[campaign.phase] ?? 'Continue';
   questStatus.textContent = message;
+  document.querySelector("#open-forest").hidden = campaign.chapter !== 0 || campaign.phase === "won";
   updateWorldControls();
   try { localStorage.setItem(campaignKey, JSON.stringify(campaign)); } catch {}
 }
@@ -304,6 +361,7 @@ function showBattleEffect(name) {
 }
 
 questStart.addEventListener('click', () => {
+  if (!campaign && openForest()) return;
   cancelCast();
   if (liveStream) liveStatus.textContent = 'Camera on. Tap Ready to cast for your next spell.';
   const index = campaign?.phase === 'won' ? campaign.chapter + 1 :
@@ -627,7 +685,7 @@ liveCast.addEventListener('click', () => {
   if (!liveStream) return;
   cancelCast();
   liveCast.disabled = true;
-  castName = spell.value;
+  castName = forestActive ? cameraSpell.value : spell.value;
   castAt = performance.now() + 1600;
   traceContextClear();
   liveStatus.textContent = 'Clear the frame. Get ready to cast.';
@@ -648,6 +706,11 @@ function matchMotion() {
 function finishCast(match) {
   cancelCast();
   if (match === castName) {
+    if (forestActive) {
+      forestCast(match === 'Lumos' ? 'Kindle' : 'Hushward');
+      liveStatus.textContent = (match === 'Lumos' ? 'Kindle' : 'Hushward') + ' gesture recognized.';
+      return;
+    }
     const outcome = advanceQuest(match);
     liveStatus.textContent = outcome || match + ' recognized. Ready for another cast.';
     return;
@@ -682,7 +745,7 @@ function sampleMotion() {
   const frame = pixelContext.getImageData(0, 0, pixels.width, pixels.height).data;
   if (!baseline) {
     baseline = frame;
-    liveStatus.textContent = 'Cast ' + castName + ' now.';
+    liveStatus.textContent = 'Cast ' + (castName === 'Lumos' ? 'Kindle' : 'Hushward') + ' now.';
     return;
   }
   const point = motionCenter(baseline, frame, pixels.width, pixels.height);
@@ -694,7 +757,7 @@ function sampleMotion() {
     }
     return;
   }
-  if (!previousCursor) liveStatus.textContent = 'Tracking ' + castName + '…';
+  if (!previousCursor) liveStatus.textContent = 'Tracking ' + (castName === 'Lumos' ? 'Kindle' : 'Hushward') + '…';
   previousCursor = point;
   const last = motion.at(-1);
   if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < 1) return;
@@ -934,7 +997,7 @@ const moveKeys = new Map(Object.entries({w:'forward',a:'left',s:'backward',d:'ri
   ArrowUp:'forward',ArrowLeft:'left',ArrowDown:'backward',ArrowRight:'right'}));
 document.addEventListener('keydown', event => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  if (!moveKeys.has(key) || event.ctrlKey || event.metaKey || event.altKey ||
+  if (forestActive || !moveKeys.has(key) || event.ctrlKey || event.metaKey || event.altKey ||
       campaign?.phase !== 'approach' || cinematic.open ||
       event.target.closest('input,select,textarea,[contenteditable]')) return;
   event.preventDefault();
@@ -1097,6 +1160,453 @@ function drawWand(w,h,time) {
   view.stroke();
   view.restore();
 }
+
+function createForestRenderer(canvas) {
+  const gl=canvas.getContext('webgl',{alpha:false,antialias:false});
+  if(!gl) return null;
+  const vertex=`
+  attribute vec3 aPos,aColor;
+  uniform vec3 uEye,uOffset;
+  uniform vec2 uYaw,uPitch,uFacing;
+  uniform vec2 uScreen;
+  varying vec3 vColor,vPos;
+  varying float vDepth;
+  void main(){
+    vPos=vec3(aPos.x*uFacing.y-aPos.z*uFacing.x,aPos.y,
+      aPos.z*uFacing.y+aPos.x*uFacing.x)+uOffset;
+    vec3 d=vPos-uEye;
+    float f=dot(d,vec3(uYaw.x,0.,-uYaw.y)), r=dot(d,vec3(uYaw.y,0.,uYaw.x));
+    float z=f*uPitch.y+d.y*uPitch.x, y=d.y*uPitch.y-f*uPitch.x;
+    gl_Position=vec4(r/uScreen.x*1.55,y*1.55,z*1.004-.12,z);
+    vDepth=z;vColor=aColor;
+  }`;
+  const fragment=`
+  precision mediump float;
+  varying vec3 vColor,vPos;
+  varying float vDepth;
+  void main(){
+    vec3 grid=fract(vPos*vec3(8.7,15.4,8.7));
+    float grain=fract(sin(dot(floor(vPos*18.),vec3(17.3,43.2,11.1)))*1894.2);
+    vec3 color=vColor*(.86+.18*grain+.07*grid.y);
+    float fog=clamp(vDepth/38.,0.,.82);
+    gl_FragColor=vec4(mix(color,vec3(.20,.31,.26),fog),1.);
+  }`;
+  function compile(type,source){
+    const shader=gl.createShader(type);
+    gl.shaderSource(shader,source); gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+    return shader;
+  }
+  const program=gl.createProgram();
+  gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));
+  gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const pos=gl.getAttribLocation(program,'aPos'),color=gl.getAttribLocation(program,'aColor');
+  const uniforms=Object.fromEntries(['Eye','Offset','Yaw','Pitch','Screen','Facing'].map(name=>[name,gl.getUniformLocation(program,'u'+name)]));
+  gl.enableVertexAttribArray(pos); gl.enableVertexAttribArray(color);
+  gl.enable(gl.DEPTH_TEST);
+  function mesh(data){
+    const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+    return {buffer,count:data.length/6};
+  }
+  const ground=[.20,.29,.15], bark=[.27,.20,.13], leaf=[.14,.29,.17], stone=[.40,.43,.36];
+  const board=[.36,.27,.17], gold=[1,.65,.26], ember=[1,.82,.36];
+  function tri(dst,a,b,c,rgb,shade=1){
+    const tone=rgb.map(n=>n*shade);
+    for(const point of [a,b,c])dst.push(...point,...tone);
+  }
+  function quad(dst,a,b,c,d,rgb,shade){tri(dst,a,b,c,rgb,shade);tri(dst,a,c,d,rgb,shade);}
+  function box(dst,x,y,z,w,h,d,rgb){
+    const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],c=[x+w/2,y,z+d/2],e=[x-w/2,y,z+d/2];
+    const [A,B,C,E]=[a,b,c,e].map(p=>[p[0],y+h,p[2]]);
+    quad(dst,A,B,C,E,rgb,1.12);quad(dst,a,b,B,A,rgb,.74);quad(dst,b,c,C,B,rgb,.90);
+    quad(dst,c,e,E,C,rgb,.82);quad(dst,e,a,A,E,rgb,.68);
+  }
+  function cone(dst,x,y,z,r,h,rgb,count=7){
+    for(let i=0;i<count;i++){
+      const a=i/count*2*Math.PI,b=(i+1)/count*2*Math.PI;
+      tri(dst,[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],[x,y+h,z],rgb,.76+.26*Math.cos(a));
+    }
+  }
+  function lamp(dst,x,z){
+    box(dst,x,0,z,.13,.9,.13,board);box(dst,x,.9,z,.34,.38,.34,gold);
+    cone(dst,x,1.28,z,.27,.17,stone,4);
+  }
+  let seed=121;
+  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+  const scenery=[],gate=[],keeper=[],wolf=[],bolt=[];
+  for(let x=-20;x<20;x++)for(let z=-28;z<20;z++){
+    if(z>=-2&&z<2)continue;
+    const path=Math.abs(x+.5)<1.8 || (z>=4&&z<=7&&x>-6&&x<8);
+    quad(scenery,[x,0,z],[x+1,0,z],[x+1,0,z+1],[x,0,z+1],
+      path?[.30,.30,.19]:ground,.83+random()*.27);
+  }
+  quad(scenery,[-22,-.18,-2],[22,-.18,-2],[22,-.18,2],[-22,-.18,2],[.14,.33,.38],1);
+  for(let x=-20;x<19;x+=.61){
+    const z=-1.85+random()*3.7;
+    quad(scenery,[x,-.174,z],[x+.4,-.174,z],[x+.4,-.174,z+.04],[x,-.174,z+.04],[.27,.47,.45],.85);
+  }
+  for(let i=0;i<156;i++){
+    const x=random()*36-18,z=random()*42-25;
+    if(Math.abs(x)<2.3||Math.abs(z)<2.6|| (z>3&&z<12&&Math.abs(x)<8) ||
+       (z<-5&&z>-16&&Math.abs(x)<6))continue;
+    const scale=.67+random()*.78;
+    forestTrunks.push([x,z,.22*scale]);
+    box(scenery,x,0,z,.27*scale,2.2*scale,.25*scale,bark);
+    for(let j=0;j<3;j++)cone(scenery,x,(1+j*.75)*scale,z,(1.16-j*.22)*scale,1.75*scale,leaf);
+  }
+  for(let i=0;i<220;i++){
+    const x=random()*32-16,z=random()*36-23;
+    if(Math.abs(x)<1.45||Math.abs(z)<2.1)continue;
+    const r=.08+random()*.17;
+    cone(scenery,x,0,z,r,r*(1+random()),[.24,.37,.17],5);
+  }
+  for(let i=0;i<16;i++)box(scenery,0,-.04,1.88-i*.25,2.75,.14,.24,board);
+  for(const side of [-1,1]){
+    box(scenery,side*1.46,.5,0,.13,.14,4.25,board);
+    for(const z of [-2,-1,0,1,2])box(scenery,side*1.46,.05,z,.17,.66,.18,bark);
+    box(scenery,side*1.34,0,2.38,.45,1.46,.45,stone);
+  }
+  box(scenery,-3.8,0,7.6,3.1,2.12,2.7,stone);
+  box(scenery,-3.8,2.12,7.6,3.45,.2,3.0,bark);
+  cone(scenery,-3.8,2.22,7.6,2.37,1.2,[.29,.19,.14],4);
+  box(scenery,-2.22,0,7.65,.051,1.48,.82,board);
+  box(scenery,-3.5,.95,9,.58,.53,.06,gold);
+  for(const [x,z] of [[-2.1,6.9],[0,9],[1.82,2.6],[-1.75,-2.75],[2,-7],[-1.4,-12]])lamp(scenery,x,z);
+  for(let i=0;i<11;i++)box(scenery,5.3+Math.cos(i/11*6.28)*1.4,0,5+Math.sin(i/11*6.28)*1.4,.23,.3+random()*.7,.28,stone);
+  box(scenery,5.3,0,5,.78,.83,.68,stone);
+  box(scenery,5.3,.84,5,.21,.12,.21,gold);
+  for(let i=0;i<13;i++){
+    const a=i/13*6.28;
+    box(scenery,Math.cos(a)*5.8,0,-11+Math.sin(a)*5.8,.53,.55+random()*1.7,.62,stone);
+  }
+  for(let i=0;i<5;i++)box(gate,(i-2)*.52,.02,2.34,.16,1.27,.19,gold);
+  box(gate,0,1.26,2.34,2.6,.12,.16,ember);
+  box(keeper,0,0,0,.46,1.23,.37,[.42,.27,.18]);
+  cone(keeper,0,.90,0,.46,.58,[.38,.32,.22],8);
+  box(keeper,0,1.16,-.15,.23,.19,.24,[.64,.45,.30]);
+  box(wolf,0,.28,.06,.63,.51,1.10,[.25,.20,.15]);
+  box(wolf,0,.45,-.54,.53,.40,.39,[.39,.30,.20]);
+  for (const x of [-.22,.22]){
+    for(const z of [-.32,.43])box(wolf,x,0,z,.14,.36,.14,bark);
+    cone(wolf,x,.76,-.54,.13,.25,leaf,5);
+    box(wolf,x,.64,-.75,.10,.055,.03,ember);
+  }
+  box(wolf,0,.40,-.80,.31,.20,.32,[.46,.37,.24]);
+  cone(wolf,0,.35,.76,.14,.5,leaf,5);
+  cone(bolt,0,0,0,.14,.22,ember,6);
+  const models={scenery:mesh(scenery),gate:mesh(gate),keeper:mesh(keeper),wolf:mesh(wolf),bolt:mesh(bolt)};
+  function draw(model,x=0,y=0,z=0,angle=0){
+    gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);
+    gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);
+    gl.vertexAttribPointer(color,3,gl.FLOAT,false,24,12);
+    gl.uniform3f(uniforms.Offset,x,y,z);
+    gl.uniform2f(uniforms.Facing,Math.sin(angle),Math.cos(angle));
+    gl.drawArrays(gl.TRIANGLES,0,model.count);
+  }
+  return state=>{
+    const width=Math.max(1,Math.round(canvas.clientWidth)),height=Math.max(1,Math.round(canvas.clientHeight));
+    const scale=Math.min(1,1040/width,720/height);
+    const w=Math.round(width*scale),h=Math.round(height*scale);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
+    const {x,z,yaw,pitch}=state;
+    gl.clearColor(.18,.30,.26,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniform2f(uniforms.Screen,w/h,0);
+    gl.uniform3f(uniforms.Eye,x,1.55,z);
+    gl.uniform2f(uniforms.Yaw,Math.sin(yaw),Math.cos(yaw));
+    gl.uniform2f(uniforms.Pitch,Math.sin(pitch),Math.cos(pitch));
+    draw(models.scenery);
+    if(state.stage<2)draw(models.gate);
+    draw(models.keeper,-2.1,0,8);
+    if(state.stage===2&&state.wolfHp>0)draw(models.wolf,state.wolfX,state.tell>0?.1:0,state.wolfZ,
+      Math.atan2(state.wolfX-x,state.wolfZ-z));
+    if(state.effect?.kind==='Kindle'){
+      const f=Math.min(1,state.effect.timer/.24);
+      const d=(1-f)*7+.7;
+      draw(models.bolt,x+Math.sin(yaw)*d,1.35+d*Math.sin(pitch),z-Math.cos(yaw)*d);
+    }
+  };
+}
+
+const forest = document.querySelector('#forest-game');
+const forestCanvas = document.querySelector('#forest-view');
+const forestStick = document.querySelector('#forest-stick');
+const forestPanel = document.querySelector('#forest-camera-panel');
+const forestCamera = document.querySelector('#live-mode');
+const forestHome = forestCamera.parentNode;
+const forestHomeNext = forestCamera.nextSibling;
+const cameraSpell = document.querySelector('#forest-camera-spell');
+const forestSaveKey = 'lost-lantern-forest-v1';
+const forestButtons = Object.fromEntries(['objective','message','health','player','foe','act','marker','ward','light','ending'].map(id =>
+  [id,document.querySelector('#forest-'+id)]));
+const forestSites = {keeper:[-2.1,8], relic:[5.3,5], ward:[0,2.34]};
+const forestTrunks=[];
+const forestInput = {stick:null, look:null, axes:[0,0], keys:new Set()};
+let forestActive = false;
+let forestDraw, forestFrame, forestTime, forestState, forestMessageUntil;
+
+function forestInitial(stage=0, charm=false) {
+  const start=[[0,11],[0,8],[0,-5],[0,-5]][stage];
+  return {stage,charm,x:start[0],z:start[1],yaw:0,pitch:-.06,hp:charm?6:5,wolfHp:6,
+    wolfX:0,wolfZ:-11,waiting:2,tell:0,shield:0,stagger:0,cooldown:0,effect:null};
+}
+
+function readForestSave() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(forestSaveKey));
+    if([0,1,2,3].includes(saved?.stage))return forestInitial(saved.stage,saved.charm===true);
+  } catch {}
+  return forestInitial();
+}
+function saveForest() {
+  try{localStorage.setItem(forestSaveKey,JSON.stringify({stage:forestState.stage,charm:forestState.charm}));}catch{}
+}
+
+function openForest() {
+  if(forestActive)return true;
+  clearMovement();
+  cancelCast();
+  if(typeof cinematic!=='undefined' && cinematic.open)closeCutscene();
+  try {forestDraw ||= createForestRenderer(forestCanvas);}
+  catch(error){console.error(error);}
+  if(!forestDraw){
+    questStatus.textContent='The 3D forest needs WebGL. You can use the chapter below on this device.';
+    return false;
+  }
+  forestActive=true;
+  forestState=readForestSave();
+  forest.hidden=false;
+  document.body.classList.add('playing-forest');
+  forestPanel.append(forestCamera);
+  cameraSpell.value='Lumos';
+  forestTime=null;
+  updateForestUI();
+  forestMessage(forestState.stage===0 ? 'Drag Move to walk. Swipe the scene to look. Find the keeper by the light.' :
+    forestState.stage===1 ? 'Cast Kindle at the bridge ward. Explore the grove first if you like.' :
+    'Checkpoint restored.',4);
+  document.querySelector('#forest-exit').focus({preventScroll:true});
+  forestFrame=requestAnimationFrame(updateForest);
+  return true;
+}
+
+function closeForest() {
+  if(!forestActive)return;
+  forestActive=false;
+  cancelAnimationFrame(forestFrame);
+  if(!liveStop.disabled)stopCamera();
+  forestPanel.hidden=true;
+  if(campaign?.phase==='fight') selectSpell(enemyCharges(campaign.turn)?'Nox':'Lumos');
+  forestHome.insertBefore(forestCamera,forestHomeNext);
+  forest.hidden=true;
+  document.body.classList.remove('playing-forest');
+  clearForestInput();
+  (campaign ? document.querySelector('#open-forest') : questStart).focus({preventScroll:true});
+}
+
+function clearForestInput(){
+  forestInput.stick=null;forestInput.look=null;forestInput.axes=[0,0];forestInput.keys.clear();
+  forestStick.classList.remove('active');
+}
+function forestDistance(point){return Math.hypot(forestState.x-point[0],forestState.z-point[1]);}
+function forestMessage(message, seconds=3){
+  forestButtons.message.textContent=message;
+  forestButtons.message.hidden=false;
+  forestMessageUntil=performance.now()+seconds*1000;
+}
+function forestWall(x,z,stage){
+  return Math.abs(x)>17||z>16||z<-17||
+    (x>-5.4&&x<-2.23&&z>6.12&&z<9.1)||
+    (Math.abs(z)<2.12&&Math.abs(x)>1.17)||
+    (stage<2&&Math.abs(z-2.34)<.26&&Math.abs(x)<1.4)||
+    forestTrunks.some(([tx,tz,radius])=>Math.hypot(x-tx,z-tz)<radius+.17);
+}
+function moveForest(dx,dz) {
+  const s=forestState;
+  if(!forestWall(s.x+dx,s.z,s.stage))s.x+=dx;
+  if(!forestWall(s.x,s.z+dz,s.stage))s.z+=dz;
+}
+function forestAim(x,z,degrees){
+  const s=forestState;
+  const delta=Math.atan2(x-s.x,s.z-z)-s.yaw;
+  return Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<degrees*Math.PI/180;
+}
+function talkForest(){
+  if(forestState.stage!==0||forestDistance(forestSites.keeper)>2.75)return;
+  forestState.stage=1;
+  saveForest();
+  forestMessage('“Kindle the bridge ward. If the wolf charges, raise Hushward.”',5);
+  updateForestUI();
+}
+function forestCast(kind){
+  const s=forestState;
+  if(!forestActive || s.stage===0 || s.stage===3||s.cooldown>0)return;
+  s.cooldown=.4;
+  s.effect={kind,timer:.24};
+  if(kind==='Hushward'){
+    s.shield=2.2;
+    forestMessage('Hushward raised.');
+    return;
+  }
+  if(s.stage===1){
+    if(forestDistance(forestSites.ward)<4&&forestAim(...forestSites.ward,60)){
+      s.stage=2;
+      s.waiting=2;
+      saveForest();
+      forestMessage('Bridge ward restored. Cross into the clearing.',4);
+    }else if(!s.charm&&forestDistance(forestSites.relic)<4&&forestAim(...forestSites.relic,55)){
+      s.charm=true;s.hp=6;
+      saveForest();forestMessage('A grove charm answers. Maximum health increased.');
+    }else forestMessage('Aim toward the bridge ward or the stone in the grove.');
+  } else if (s.z < -2.3 && forestDistance([s.wolfX,s.wolfZ])<10&&forestAim(s.wolfX,s.wolfZ,37)){
+    s.wolfHp=Math.max(0,s.wolfHp-(s.stagger>0?2:1));
+    if(!s.wolfHp)winForest();
+    else forestMessage(s.stagger>0?'Kindle breaks through for 2.':'Kindle strikes for 1.');
+  } else forestMessage('Bring the wolf into view before casting Kindle.');
+  updateForestUI();
+}
+function winForest() {
+  forestState.stage=3;
+  saveForest();
+  if(!campaign || campaign.chapter===0){
+    campaign={chapter:0,phase:'won',hp:Math.min(10,forestState.hp),enemy:0,turn:0};
+    resetWorld();
+    renderCampaign('The Briar Wolf retreats. You recovered a stolen flame. The path ahead is open.');
+  }
+  clearForestInput();
+  if(!liveStop.disabled)stopCamera();
+  forestPanel.hidden=true;
+  forestButtons.ending.hidden=false;
+}
+function tickWolf(dt){
+  const s=forestState;
+  if(s.stage!==2||s.z>-4)return;
+  const dx=s.x-s.wolfX,dz=s.z-s.wolfZ,distance=Math.hypot(dx,dz);
+  if(s.stagger>0){s.stagger=Math.max(0,s.stagger-dt);return;}
+  if(s.tell>0){
+    s.tell-=dt;
+    if(s.tell>0)return;
+    s.tell=0;s.waiting=2.8;
+    if(distance>4.3){forestMessage('You moved clear of the pounce.');return;}
+    if(s.shield>0){s.shield=0;s.stagger=3;forestMessage('Blocked. The wolf is staggered. Cast Kindle now!');return;}
+    s.hp=Math.max(0,s.hp-1);
+    if(!s.hp){forestState=forestInitial(2,s.charm);forestMessage('Checkpoint restored. Block the next pounce with Hushward.',4);}
+    else forestMessage('The Briar Wolf lands a pounce.');
+    return;
+  }
+  const speed=distance>2.6?1.2:0;
+  if(distance>0){
+    s.wolfX+=dx/distance*speed*dt;
+    s.wolfZ+=dz/distance*speed*dt;
+  }
+  if(distance<4.1){
+    s.waiting-=dt;
+    if(s.waiting<=0){s.tell=2.6;forestMessage('The wolf crouches. Raise Hushward or back away!',2.6);}
+  }
+}
+function updateForestUI(){
+  const s=forestState;
+  const objectives=['Talk to the keeper','Restore the bridge ward','Recover the stolen flame','Trail cleared'];
+  if(forestButtons.objective.textContent!==objectives[s.stage])forestButtons.objective.textContent=objectives[s.stage];
+  forestButtons.light.disabled=s.stage===0||s.stage===3;
+  forestButtons.ward.disabled=s.stage!==2;
+  forestButtons.act.hidden=s.stage!==0||forestDistance(forestSites.keeper)>2.75;
+  forestButtons.health.hidden=s.stage!==2 || s.z>-4;
+  forestButtons.player.max=s.charm?6:5;
+  forestButtons.player.value=s.hp;
+  forestButtons.foe.value=s.wolfHp;
+  forestButtons.ending.hidden=s.stage!==3;
+  const mark=s.stage===0?forestSites.keeper:s.stage===1?forestSites.ward:[s.wolfX,s.wolfZ];
+  forestButtons.marker.hidden=s.stage===3||!forestAim(...mark,20);
+  forestButtons.marker.textContent=s.stage===0?'Keeper':s.stage===1?'Bridge ward':s.z>-4?'Clearing':'Briar Wolf';
+  forest.classList.toggle('ward-raised',s.shield>0);
+}
+function updateForest(time){
+  if(!forestActive)return;
+  const dt=Math.min(.04,(time-(forestTime??time))/1000);
+  forestTime=time;
+  const s=forestState;
+  if(s.stage!==3&&!document.hidden){
+    const {keys,axes}=forestInput;
+    const forward=axes[1]+Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
+    const side=axes[0]+Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+    s.yaw+=(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*dt*1.8;
+    const scale=dt*3.6/Math.max(1,Math.hypot(side,forward));
+    moveForest((Math.cos(s.yaw)*side+Math.sin(s.yaw)*forward)*scale,
+      (Math.sin(s.yaw)*side-Math.cos(s.yaw)*forward)*scale);
+    s.shield=Math.max(0,s.shield-dt);s.cooldown=Math.max(0,s.cooldown-dt);
+    if(s.effect && (s.effect.timer-=dt)<=0)s.effect=null;
+    tickWolf(dt);
+  }
+  if(time>=forestMessageUntil)forestButtons.message.hidden=true;
+  updateForestUI();
+  forestDraw(forestState);
+  forestFrame=requestAnimationFrame(updateForest);
+}
+
+function bindForestDrag(element,key,move){
+  element.addEventListener('pointerdown',event=>{
+    if(event.button!==0||forestInput[key])return;
+    element.setPointerCapture(event.pointerId);
+    forestInput[key]={id:event.pointerId,x:event.clientX,y:event.clientY};
+    if(key==='stick')forestStick.classList.add('active');
+  });
+  element.addEventListener('pointermove',event=>{
+    const start=forestInput[key];
+    if(start?.id===event.pointerId)move(event,start);
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])element.addEventListener(name,event=>{
+    if(forestInput[key]?.id!==event.pointerId)return;
+    forestInput[key]=null;
+    if(key==='stick'){forestInput.axes=[0,0];forestStick.classList.remove('active');}
+  });
+}
+bindForestDrag(forestStick,'stick',(event,start)=>{
+  const dx=event.clientX-start.x,dy=event.clientY-start.y;
+  const radius=Math.max(34,Math.hypot(dx,dy));
+  forestInput.axes=[dx/radius,-dy/radius];
+});
+bindForestDrag(forestCanvas,'look',(event,start)=>{
+  forestState.yaw+=(event.clientX-start.x)*.0065;
+  forestState.pitch=Math.max(-.5,Math.min(.5,forestState.pitch-(event.clientY-start.y)*.005));
+  start.x=event.clientX;start.y=event.clientY;
+});
+
+document.addEventListener('keydown',event=>{
+  if(!forestActive||event.ctrlKey||event.metaKey||event.altKey||event.target.closest('select,input,textarea'))return;
+  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code)){
+    event.preventDefault();forestInput.keys.add(event.code);
+  }
+  if(event.repeat)return;
+  if(event.code==='Digit1')forestCast('Kindle');
+  if(event.code==='Digit2')forestCast('Hushward');
+  if(event.code==='KeyE')talkForest();
+  if(event.code==='Escape')closeForest();
+});
+document.addEventListener('keyup',event=>forestInput.keys.delete(event.code));
+window.addEventListener('blur',clearForestInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearForestInput();});
+document.querySelector('#open-forest').addEventListener('click',openForest);
+document.querySelector('#forest-exit').addEventListener('click',closeForest);
+forestButtons.act.addEventListener('click',talkForest);
+forestButtons.light.addEventListener('click',()=>forestCast('Kindle'));
+forestButtons.ward.addEventListener('click',()=>forestCast('Hushward'));
+document.querySelector('#forest-onward').addEventListener('click',()=>{
+  closeForest();
+  if(campaign?.chapter===0&&campaign.phase==='won')enterChapter(1,true);
+});
+document.querySelector('#forest-camera').addEventListener('click',()=>{
+  forestPanel.hidden=false;
+});
+cameraSpell.addEventListener('change',()=>{
+  if(liveStream){cancelCast();liveStatus.textContent='Spell changed. Tap Ready to cast.';}
+});
+document.querySelector('#forest-close-camera').addEventListener('click',()=>{
+  if(!liveStop.disabled)stopCamera();
+  forestPanel.hidden=true;
+});
 
 resetWorld();
 showGuide();
