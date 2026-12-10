@@ -2,8 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NXzgbEElk4LcOjJLq673NImmJegsBWmRXZuNvFxy4Ug='; style-src 'sha256-Oe23asCBLapnMfMow1dZJwyWL8SuWmpvLKdHOFXuFNE='; media-src 'self' blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Spell Rehearsal</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FKda0pUhdOFI705gEgOtnabY2smEPdY3DWEDwJUKG6A='; style-src 'sha256-nXDAFue2Vb4IB143uOncYOnOuTnLSv5LKbTR98ipegk='; media-src 'self' blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>The Lost Lantern</title>
 <style>
 :root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
 main { max-width: 38rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
@@ -30,33 +30,15 @@ input { display: block; margin: .75rem 0; max-width: 100%; }
 [hidden] { display: none !important; }
 .quest { border: 1px solid #536451; border-radius: 1.15rem; padding: clamp(1rem, 4vw, 1.5rem); margin: 1.2rem 0; background: #18211d; }
 .quest h2 { margin: 0; font: 2rem Georgia; }
-.quest-scene { position: relative; isolation: isolate; min-height: clamp(11rem, 40vw, 17rem); display: grid; place-items: center;
-  overflow: hidden; border-radius: .85rem; margin: .8rem 0; border: 1px solid #4a5c4d;
-  background: radial-gradient(ellipse at 67% 29%, #527468 0%, #223f37 37%, #101916 74%); }
-.quest-scene::before, .quest-scene::after { content: ''; position: absolute; inset: 14% -12% -30%; z-index: -1;
-  background: repeating-linear-gradient(77deg, transparent 0 10%, #132923 10% 12%, transparent 12% 23%, #0b1916 23% 26%);
-  transform: skew(-8deg); }
-.quest-scene::after { inset: 52% -8% -25%; background: radial-gradient(ellipse, #647151 0%, #152820 70%);
-  transform: rotate(-8deg); opacity: .75; }
-.quest[data-area="mire"] .quest-scene { background: radial-gradient(ellipse at 62% 33%, #476b68, #1f3938 46%, #111a22 83%); }
-.quest[data-area="crown"] .quest-scene { background: radial-gradient(ellipse at 60% 25%, #9c684e, #493744 41%, #211e2f 77%); }
-.lantern { width: 2.4rem; height: 3.2rem; border: 3px solid #bfa579; border-radius: .9rem .9rem .55rem .55rem;
-  background: #27281d; box-shadow: 0 0 0 .3rem #161b15; transition: background .2s, box-shadow .2s; }
-.quest[data-lit="true"] .lantern { background: #ffdb82; box-shadow: 0 0 1.5rem .35rem #f2b75c, 0 0 4rem 1.6rem #6e4b21; }
-.lantern.torch { position: absolute; left: 12%; bottom: 17%; transform: scale(.65); }
-.beast { position: relative; width: 8rem; height: 5rem; border-radius: 55% 45% 36% 41%;
-  background: linear-gradient(160deg,#43564a,#111c21 67%); filter: drop-shadow(0 1.2rem .6rem #101918); }
-.beast::before, .beast::after { content: ''; position: absolute; width: 2rem; height: 2.6rem; top: -1.2rem;
-  background: #25332f; border-radius: 16% 70% 25% 75%; transform: rotate(15deg); }
-.beast::before { left: .75rem; }
-.beast::after { right: .75rem; transform: scaleX(-1) rotate(15deg); }
-.beast-face { position: absolute; inset: 24% 21% 28%; display: flex; justify-content: space-between; align-items: center; }
-.beast-face i { width: .65rem; height: .35rem; background: #f6cc78; border-radius: 70%;
-  box-shadow: 0 0 .8rem .16rem #ed9d4b; }
-.quest[data-area="mire"] .beast { border-radius: 25% 25% 38% 38%; background: linear-gradient(145deg,#65817a,#142b30 65%); }
-.quest[data-area="mire"] .beast::before, .quest[data-area="mire"] .beast::after { border-radius: 12%; }
-.quest[data-area="crown"] .beast { width: 10rem; height: 5.7rem; background: linear-gradient(140deg,#60506a,#231d30 63%); }
-.quest[data-area="crown"] .beast::before, .quest[data-area="crown"] .beast::after { height: 3.3rem; background: #3f304a; }
+main { max-width: 55rem; }
+.quest-scene { overflow: hidden; border: 1px solid #617768; border-radius: .85rem; margin: .8rem 0;
+  background: #182422; box-shadow: inset 0 0 1.5rem #0e1715; }
+#first-person { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+#world-navigation { display: flex; flex-wrap: wrap; gap: .45rem; margin: .65rem 0; }
+#world-navigation button { flex: 1 0 5rem; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+#world-navigation button:active { background: #fff2cb; }
+#world-hint { margin: .45rem 0; color: #d0dbc9; }
+#world-hint:empty { display: none; }
 #quest-status { min-height: 0; margin: .65rem 0; }
 #chapter-progress { margin: 0 0 .4rem; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .45rem .85rem; color: #bac5b9; font-size: .83rem; }
 #chapter-progress [aria-current] { color: #ffe1a2; text-decoration: underline; text-underline-offset: .25em; }
@@ -66,12 +48,8 @@ input { display: block; margin: .75rem 0; max-width: 100%; }
 #battle-intent { color: #ffe2a4; margin: .65rem 0; }
 #battle-spells { display: flex; flex-wrap: wrap; gap: .45rem; margin: .65rem 0; }
 #battle-spells [aria-pressed="false"] { color: #f3eee2; background: #26362e; border: 1px solid #899687; }
-.quest.impact .beast { animation: recoil .28s ease-out; }
-.quest.ward .quest-scene { box-shadow: inset 0 0 1.2rem #9bd0dd; }
-@keyframes recoil { 50% { transform: translateX(.75rem); } }
 #live-frame::after { content: ''; position: absolute; inset: 12%; border: 1px dashed #f1cb7f;
   border-radius: .65rem; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .lantern { transition: none; } .quest.impact .beast { animation: none; } }
 #cinematic { width: min(36rem, calc(100% - 2rem)); max-height: 90vh; box-sizing: border-box;
   border: 1px solid #7c8c78; border-radius: 1rem; padding: 1rem; color: #f3eee2; background: #151e19; }
 #cinematic::backdrop { background: #080b09df; }
@@ -80,16 +58,22 @@ input { display: block; margin: .75rem 0; max-width: 100%; }
 #cinematic-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
 </style>
 <main>
-<h1>Spell Rehearsal</h1>
+<h1>The Lost Lantern</h1>
 <section class="quest" id="quest" aria-labelledby="quest-title">
 <ol id="chapter-progress" aria-label="Campaign route">
 <li>Lantern Trail</li><li>Glass Mire</li><li>Hollow Crown</li>
 </ol>
-<h2 id="quest-title">The Lost Lantern</h2>
-<div class="quest-scene" aria-hidden="true">
-<div id="quest-lantern" class="lantern"></div>
-<div id="quest-beast" class="beast" hidden><span class="beast-face"><i></i><i></i></span></div>
+<h2 id="quest-title">The last light</h2>
+<div class="quest-scene">
+<canvas id="first-person" width="576" height="324" role="img" aria-label="First-person view of the campaign world"></canvas>
 </div>
+<p id="world-hint"></p>
+<nav id="world-navigation" aria-label="Explore the world" hidden>
+<button type="button" data-move="left">Turn left</button>
+<button type="button" data-move="forward">Walk</button>
+<button type="button" data-move="backward">Back up</button>
+<button type="button" data-move="right">Turn right</button>
+</nav>
 <div id="combat-hud" class="combat-hud" hidden>
 <label><span id="player-health">Your health</span><progress id="player-meter" max="10" value="10"></progress></label>
 <label><span id="beast-health">Beast health</span><progress id="beast-meter" max="6" value="6"></progress></label>
@@ -102,7 +86,7 @@ input { display: block; margin: .75rem 0; max-width: 100%; }
 </div>
 <button id="quest-start" type="button">Begin journey</button>
 </section>
-<p>Draw the guide in one stroke, starting at the gold dot. These are practice gestures for the home station.</p>
+<p>Draw the spell in one stroke from the gold dot, or use live camera casting below.</p>
 <label for="spell">Practice spell</label>
 <select id="spell"><option>Lumos</option><option>Nox</option></select>
 <svg id="pad" viewBox="0 0 360 280" aria-label="Touch drawing area for the selected practice spell">
@@ -240,7 +224,7 @@ const chapters = [
     entry: 'The Crown Stag guards the last flame beneath the hollow tree. Read its attacks and break its hold.'}
 ];
 let campaign = loadCampaign();
-let effectTimer;
+
 
 function loadCampaign() {
   try {
@@ -250,7 +234,7 @@ function loadCampaign() {
         saved.hp >= 0 && saved.hp <= 10 && Number.isInteger(saved.enemy) &&
         saved.enemy >= 0 && saved.enemy <= chapter.health && Number.isInteger(saved.turn) &&
         saved.turn >= 0 && saved.turn <= 100 &&
-        ['fight','lantern','won','lost','complete'].includes(saved.phase) &&
+        ['fight','lantern','approach','won','lost','complete'].includes(saved.phase) &&
         (saved.phase !== 'fight' || (saved.hp > 0 && saved.enemy > 0)) &&
         (saved.phase !== 'complete' || saved.chapter === chapters.length - 1)) return saved;
   } catch {
@@ -261,10 +245,11 @@ function loadCampaign() {
 
 function enterChapter(index, showIntro = false) {
   const chapter = chapters[index];
-  campaign = {chapter: index, phase: index === 0 ? 'lantern' : 'fight',
+  campaign = {chapter: index, phase: index === 0 ? 'lantern' : 'approach',
     hp: 10, enemy: chapter.health, turn: 0};
   selectSpell('Lumos');
-  renderCampaign(chapter.opening ?? chapter.entry);
+  resetWorld();
+  renderCampaign(chapter.opening ?? 'Follow the amber light to find ' + chapter.beast + '.');
   if (showIntro) playCutscene(chapter.area);
 }
 
@@ -286,14 +271,11 @@ function renderCampaign(message) {
   const fighting = campaign.phase === 'fight';
   const displayBattle = fighting || campaign.phase === 'lost';
   quest.dataset.area = chapter.area;
-  quest.dataset.lit = campaign.phase !== 'lantern';
   document.querySelector('#quest-title').textContent = chapter.name;
   route.forEach((item, index) => {
     if (index === campaign.chapter) item.setAttribute('aria-current', 'step');
     else item.removeAttribute('aria-current');
   });
-  document.querySelector('#quest-beast').hidden = !displayBattle;
-  document.querySelector('#quest-lantern').classList.toggle('torch', displayBattle);
   document.querySelector('#combat-hud').hidden = !displayBattle;
   battleSpells.hidden = !fighting;
   const intent = document.querySelector('#battle-intent');
@@ -307,19 +289,18 @@ function renderCampaign(message) {
   enemy.max = chapter.health;
   enemy.value = campaign.enemy;
   document.querySelector('#beast-health').textContent = chapter.beast + ' ' + campaign.enemy + '/' + chapter.health;
-  spell.disabled = fighting || campaign.phase === 'lantern';
+  spell.disabled = fighting || ['lantern','approach'].includes(campaign.phase);
   questStart.hidden = spell.disabled;
   questStart.textContent = {won: 'Travel onward', lost: 'Retry chapter',
     complete: 'Play campaign again'}[campaign.phase] ?? 'Continue';
   questStatus.textContent = message;
+  updateWorldControls();
   try { localStorage.setItem(campaignKey, JSON.stringify(campaign)); } catch {}
 }
 
 function showBattleEffect(name) {
-  quest.classList.remove('impact', 'ward');
-  clearTimeout(effectTimer);
-  quest.classList.add(name);
-  effectTimer = setTimeout(() => quest.classList.remove(name), 310);
+  worldEffect = {kind: name, start: performance.now()};
+  requestWorldFrame();
 }
 
 questStart.addEventListener('click', () => {
@@ -344,10 +325,11 @@ function advanceQuest(match) {
   if (!campaign) return;
   const chapter = chapters[campaign.chapter];
   if (campaign.phase === 'lantern' && match === 'Lumos') {
-    campaign.phase = 'fight';
-    renderCampaign(chapter.entry);
+    campaign.phase = 'approach';
+    renderCampaign('The lantern burns again. Follow the amber light to find the Briar Wolf.');
     return questStatus.textContent;
   }
+  if (campaign.phase === 'approach') return 'Keep exploring. Walk toward the amber light to engage the beast.';
   if (campaign.phase !== 'fight') return;
   const heavy = enemyCharges(campaign.turn);
   const ward = match === 'Nox';
@@ -733,6 +715,7 @@ let sceneRequest = 0;
 function playCutscene(id) {
   const scene = cutscenes[id];
   if (!scene || !cinematic.showModal || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  clearMovement();
   if (!liveStop.disabled) stopCamera('Camera off during the scene. Enable it again to cast.');
   if (cinematic.open) closeCutscene();
   document.querySelector('#cinematic-title').textContent = scene.title;
@@ -789,13 +772,342 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+const worlds = [
+  {tiles: ['###########','#.........#','#..###....#','#..#......#','#..#..##..#','#..#......#','#..#...#..#','#......#..#','#.........#','###########'],
+    start: [1.65,7.55,-Math.PI/2], foe:[5.5,3.4], palette:[[20,31,43],[39,85,77],[28,42,30],[89,91,64]]},
+  {tiles: ['###########','#.........#','#.....#...#','#.###.#...#','#...#.#...#','#...#.....#','#...###...#','#.........#','#.........#','###########'],
+    start: [2.5,7.55,-Math.PI/2], foe:[8.4,3.55], palette:[[16,30,43],[52,93,100],[20,52,61],[56,100,98]]},
+  {tiles: ['###########','#.........#','#....#....#','#....#....#','#..###....#','#.........#','#...#..#..#','#...#..#..#','#.........#','###########'],
+    start: [5.5,7.6,-Math.PI/2], foe:[8.4,2.55], palette:[[44,28,43],[121,75,71],[43,32,43],[119,86,87]]}
+];
+const viewport = document.querySelector('#first-person');
+const view = viewport.getContext('2d', {alpha: false});
+const navigation = document.querySelector('#world-navigation');
+const worldHint = document.querySelector('#world-hint');
+const controls = new Map();
+const tactileControls = navigation.querySelectorAll('button');
+const columns = new Float32Array(viewport.width);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let player;
+let animation = null;
+let previousFrame = null;
+let worldEffect = null;
+
+function blocked(world, x, y) {
+  return world.tiles[Math.floor(y)]?.[Math.floor(x)] !== '.';
+}
+
+function canStand(world, x, y) {
+  const radius = .17;
+  return ![[x-radius,y-radius],[x-radius,y+radius],[x+radius,y-radius],[x+radius,y+radius]]
+    .some(([px,py]) => blocked(world,px,py));
+}
+
+function movePlayer(world, position, step) {
+  const x = position.x + step * Math.cos(position.angle);
+  const y = position.y + step * Math.sin(position.angle);
+  if (canStand(world,x,position.y)) position.x = x;
+  if (canStand(world,position.x,y)) position.y = y;
+}
+
+function clearMovement() {
+  controls.clear();
+  previousFrame = null;
+}
+
+function resetWorld() {
+  const world = worlds[campaign?.chapter ?? 0];
+  let [x,y,angle] = world.start;
+  if (campaign && ['fight','won','lost','complete'].includes(campaign.phase)) {
+    // Battles lock the view on their target. Existing battle saves enter here as well.
+    [x,y] = [world.foe[0], world.foe[1] + 1.45];
+    angle = -Math.PI/2;
+  }
+  player = {x,y,angle};
+  worldEffect = null;
+  clearMovement();
+  requestWorldFrame();
+}
+
+function updateWorldControls() {
+  navigation.hidden = campaign?.phase !== 'approach';
+  worldHint.textContent = campaign?.phase === 'approach' ?
+    'Follow the amber trail. Hold Walk to move or hold either side to turn.' :
+    campaign?.phase === 'fight' ? 'Cast at the beast using the gesture below.' : '';
+  requestWorldFrame();
+}
+
+function requestWorldFrame() {
+  if (animation === null && !document.hidden) animation = requestAnimationFrame(worldFrame);
+}
+
+function worldFrame(time) {
+  animation = null;
+  const dt = Math.min((time - (previousFrame ?? time)) / 1000, .045);
+  previousFrame = time;
+  const world = worlds[campaign?.chapter ?? 0];
+  if (campaign?.phase === 'approach' && !cinematic.open) {
+    const active = new Set(controls.values());
+    const speed = Number(active.has('forward')) - Number(active.has('backward'));
+    const turn = Number(active.has('right')) - Number(active.has('left'));
+    player.angle += turn * dt * 1.75;
+    movePlayer(world,player,speed * dt * 2.45);
+    if (Math.hypot(player.x-world.foe[0],player.y-world.foe[1]) < 1.8 &&
+        visibleTarget(world,player)) {
+      resetWorldForBattle();
+    }
+  }
+  if (worldEffect && time - worldEffect.start > 500) worldEffect = null;
+  drawWorld(world,time);
+  if (controls.size || worldEffect) requestWorldFrame();
+  else previousFrame = null;
+}
+
+function visibleTarget(world, position) {
+  const dx = world.foe[0] - position.x, dy = world.foe[1] - position.y;
+  const steps = Math.ceil(Math.hypot(dx,dy) * 9);
+  for (let i=1; i<steps; i++) {
+    if (blocked(world,position.x+dx*i/steps,position.y+dy*i/steps)) return false;
+  }
+  return true;
+}
+
+function resetWorldForBattle() {
+  campaign.phase = 'fight';
+  resetWorld();
+  renderCampaign(chapters[campaign.chapter].entry);
+}
+
+function trailPath(world, position) {
+  const start = [Math.floor(position.x), Math.floor(position.y)];
+  const goal = [Math.floor(world.foe[0]), Math.floor(world.foe[1])];
+  const key = (x,y) => y * world.tiles[0].length + x;
+  const startKey = key(...start);
+  const goalKey = key(...goal);
+  const parents = new Map([[startKey,null]]);
+  const queue = [start];
+  for (let i=0; i<queue.length && !parents.has(goalKey); i++) {
+    const [x,y] = queue[i];
+    for (const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]) {
+      const next = key(nx,ny);
+      if (blocked(world,nx,ny) || parents.has(next)) continue;
+      parents.set(next,key(x,y));
+      queue.push([nx,ny]);
+    }
+  }
+  if (!parents.has(goalKey)) return [];
+  const path = [];
+  const width = world.tiles[0].length;
+  for (let next = goalKey; next !== startKey; next = parents.get(next)) {
+    path.push([next%width+.5,Math.floor(next/width)+.5]);
+  }
+  return path.reverse();
+}
+
+function setMovement(key, direction) {
+  if (campaign?.phase !== 'approach' || cinematic.open) return;
+  controls.set(key,direction);
+  requestWorldFrame();
+}
+
+for (const button of tactileControls) {
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    button.setPointerCapture(event.pointerId);
+    setMovement(event.pointerId,button.dataset.move);
+  });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+    button.addEventListener(event, e => controls.delete(e.pointerId));
+  }
+  button.addEventListener('click', event => {
+    if (event.detail || campaign?.phase !== 'approach' || cinematic.open) return;
+    // A keyboard-activated button also works without a held pointer.
+    const direction = button.dataset.move;
+    const world = worlds[campaign.chapter];
+    if (direction === 'forward' || direction === 'backward') {
+      movePlayer(world,player,direction === 'forward' ? .25 : -.25);
+    } else player.angle += direction === 'right' ? .18 : -.18;
+    requestWorldFrame();
+  });
+}
+const moveKeys = new Map(Object.entries({w:'forward',a:'left',s:'backward',d:'right',
+  ArrowUp:'forward',ArrowLeft:'left',ArrowDown:'backward',ArrowRight:'right'}));
+document.addEventListener('keydown', event => {
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (!moveKeys.has(key) || event.ctrlKey || event.metaKey || event.altKey ||
+      campaign?.phase !== 'approach' || cinematic.open ||
+      event.target.closest('input,select,textarea,[contenteditable]')) return;
+  event.preventDefault();
+  setMovement(event.code,moveKeys.get(key));
+});
+document.addEventListener('keyup', event => controls.delete(event.code));
+window.addEventListener('blur', clearMovement);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearMovement();
+  else requestWorldFrame();
+});
+
+function rgb(values, brightness=1) {
+  return 'rgb(' + values.map(value => Math.round(value*brightness)).join(',') + ')';
+}
+
+function drawWorld(world,time) {
+  const w = viewport.width, h = viewport.height;
+  const facingX = Math.cos(player.angle), facingY = Math.sin(player.angle);
+  const mid = h * .47, focal = w * .74;
+  const [sky, horizon, earth, stone] = world.palette;
+  const lit = campaign?.phase !== 'lantern';
+  const skyFade = view.createLinearGradient(0,0,0,mid);
+  skyFade.addColorStop(0,rgb(sky,.65));
+  skyFade.addColorStop(1,rgb(horizon,lit ? 1 : .53));
+  view.fillStyle = skyFade;
+  view.fillRect(0,0,w,mid+1);
+  const floor = view.createLinearGradient(0,mid,0,h);
+  floor.addColorStop(0,rgb(horizon,.64));
+  floor.addColorStop(1,rgb(earth,lit ? 1 : .4));
+  view.fillStyle = floor;
+  view.fillRect(0,mid,w,h-mid);
+
+  // Perspective ground marks give visible movement even when facing a straight corridor.
+  view.fillStyle = rgb(stone,lit ? .7 : .32);
+  for (let gx=1; gx<world.tiles[0].length-1; gx++) {
+    for (let gy=1; gy<world.tiles.length-1; gy++) {
+      if (blocked(world,gx+.5,gy+.5)) continue;
+      const dx=gx+.5-player.x, dy=gy+.5-player.y;
+      const z=dx*facingX+dy*facingY;
+      if (z < .5 || z > 9) continue;
+      const sx=w/2+focal*(-dx*facingY+dy*facingX)/z;
+      const sy=mid+focal*.55/z;
+      view.fillRect(sx-focal*.045/z,sy,focal*.09/z,Math.max(1,3/z));
+    }
+  }
+
+  let waypointAngle = 0;
+  if (campaign?.phase === 'approach') {
+    const route = trailPath(world,player);
+    view.fillStyle='#dcb16d';
+    for (const [x,y] of route) {
+      const dx=x-player.x, dy=y-player.y;
+      const z=dx*facingX+dy*facingY;
+      if (z<.5 || z>7) continue;
+      const sx=w/2+focal*(-dx*facingY+dy*facingX)/z;
+      const sy=mid+focal*.55/z;
+      const size=Math.max(1,9/z);
+      view.fillRect(sx-size,sy,size*2,size*.52);
+    }
+    const [x,y] = route[0] ?? world.foe;
+    waypointAngle = Math.atan2(y-player.y,x-player.x)-player.angle;
+  }
+
+  for (let x=0; x<w; x+=3) {
+    const sideways=(x-w/2)/focal;
+    const rayX=facingX-facingY*sideways, rayY=facingY+facingX*sideways;
+    let distance=.12;
+    let wx,wy;
+    for (;distance<12;distance+=.04) {
+      wx=player.x+rayX*distance; wy=player.y+rayY*distance;
+      if (blocked(world,wx,wy)) break;
+    }
+    columns.fill(distance,x,x+3);
+    if (distance>=12) continue;
+    const height=Math.min(h*3,focal*1.4/distance);
+    const texture = Math.floor((wx+wy)*25)%6;
+    const shade=Math.max(.18,1-distance*.087) * (lit ? 1 : .57) * (.72+texture*.047);
+    view.fillStyle=rgb(stone,shade);
+    view.fillRect(x,mid-height*.62,3,height);
+    view.fillStyle=rgb(horizon,shade*.86);
+    view.fillRect(x,mid+height*.20,3,Math.max(1,height*.045));
+  }
+
+  const dx=world.foe[0]-player.x, dy=world.foe[1]-player.y;
+  const depth=dx*facingX+dy*facingY;
+  const ox=w/2+focal*(-dx*facingY+dy*facingX)/depth;
+  if (depth>.2 && ox>0 && ox<w && depth<columns[Math.floor(ox)]) {
+    const base=mid+focal*.42/depth;
+    if (campaign?.phase==='approach') drawBeacon(ox,base,focal/depth);
+    if (['fight','lost'].includes(campaign?.phase) || worldEffect?.kind==='impact') {
+      drawBeast(ox,base,focal*.9/depth,time);
+    }
+  }
+  if (campaign?.phase === 'approach') {
+    view.save();
+    view.translate(w/2,24);
+    view.rotate(waypointAngle);
+    view.fillStyle='#ffe3a4';
+    view.beginPath();
+    view.moveTo(0,-9); view.lineTo(6,6); view.lineTo(0,3); view.lineTo(-6,6);
+    view.closePath(); view.fill();
+    view.restore();
+  }
+  drawWand(w,h,time);
+  view.strokeStyle='#efe5c7a0';
+  view.lineWidth=1;
+  view.beginPath();
+  view.moveTo(w/2-5,mid); view.lineTo(w/2+5,mid);
+  view.moveTo(w/2,mid-5); view.lineTo(w/2,mid+5); view.stroke();
+}
+
+function drawBeacon(x,y,size) {
+  const top=y-size*.73, radius=Math.min(34,size*.38);
+  const glow=view.createRadialGradient(x,top,0,x,top,radius);
+  glow.addColorStop(0,'#ffdd84'); glow.addColorStop(1,'#ffb95b00');
+  view.fillStyle=glow;
+  view.fillRect(x-radius,top-radius,radius*2,radius*2);
+  view.fillStyle='#f7d997';
+  view.fillRect(x-2,top-3,4,6);
+}
+
+function drawBeast(x,y,size,time) {
+  const stage=campaign.chapter;
+  const hit=worldEffect?.kind==='impact' ? Math.max(0,1-(time-worldEffect.start)/500) : 0;
+  view.save();
+  view.translate(x+(reduced.matches ? 0 : hit*14),y);
+  view.scale(size,size);
+  view.fillStyle='#0c101799';
+  view.beginPath(); view.ellipse(0,0,.56,.09,0,0,Math.PI*2); view.fill();
+  view.fillStyle=['#25352f','#456062','#3b2e43'][stage];
+  view.beginPath(); view.ellipse(0,-.27,.49,.32,0,0,Math.PI*2); view.fill();
+  view.fillStyle=['#434c39','#5d7970','#5b4057'][stage];
+  view.beginPath();
+  view.moveTo(-.34,-.43); view.lineTo(-.46,-.78-stage*.055); view.lineTo(-.12,-.62);
+  view.lineTo(.12,-.62); view.lineTo(.46,-.78-stage*.055); view.lineTo(.34,-.43);
+  view.lineTo(.2,-.17); view.lineTo(-.2,-.17); view.closePath(); view.fill();
+  view.fillStyle=enemyCharges(campaign.turn) ? '#ff8065' : '#f4d482';
+  view.fillRect(-.24,-.48,.13,.035); view.fillRect(.11,-.48,.13,.035);
+  view.fillStyle='#121920';
+  view.fillRect(-.085,-.32,.17,.07);
+  view.restore();
+}
+
+function drawWand(w,h,time) {
+  const tipX=w*.66, tipY=h*.62;
+  view.lineCap='round';
+  view.strokeStyle='#231a1a'; view.lineWidth=12;
+  view.beginPath(); view.moveTo(w*.84,h*1.05); view.lineTo(tipX,tipY); view.stroke();
+  view.strokeStyle='#a77b52'; view.lineWidth=3; view.stroke();
+  if (!worldEffect) return;
+  const elapsed=Math.max(0,Math.min(1,(time-worldEffect.start)/500));
+  view.save();
+  view.globalAlpha=1-elapsed;
+  view.strokeStyle=worldEffect.kind==='ward' ? '#a8e4ed' : '#ffe39b';
+  view.lineWidth=worldEffect.kind==='ward' ? 5 : 6;
+  view.beginPath();
+  if (worldEffect.kind==='ward') view.arc(w/2,h*.48,h*.35,0,2*Math.PI);
+  else {view.moveTo(tipX,tipY);view.lineTo(w/2,h*.46);}
+  view.stroke();
+  view.restore();
+}
+
+resetWorld();
 showGuide();
 if (campaign) {
   if (campaign.phase === 'fight') selectSpell(enemyCharges(campaign.turn) ? 'Nox' : 'Lumos');
   renderCampaign(campaign.phase === 'complete' ? 'Campaign complete. The road lights shine again.' :
     campaign.phase === 'won' ? 'A stolen flame is restored. Travel onward.' :
     campaign.phase === 'lost' ? 'Your lantern went dim. Retry this chapter.' :
-    campaign.phase === 'lantern' ? chapters[campaign.chapter].opening : 'Your journey resumes mid-battle.');
+    campaign.phase === 'lantern' ? chapters[campaign.chapter].opening :
+    campaign.phase === 'approach' ? 'Follow the amber light to find ' + chapters[campaign.chapter].beast + '.' :
+    'Your journey resumes mid-battle.');
 }
 </script>
 </html>
