@@ -2,6 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JMuwxwZ1mTEin5d9F3CgNiPvcoeliM0wHW6Ipm1lxVk='; style-src 'sha256-0CvT6ObkG7jbpfpXrPufbPRkxAagvdrS0SG5OSj5Aog='; media-src blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Spell Rehearsal</title>
 <style>
 :root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
@@ -16,6 +17,13 @@ svg { display: block; width: 100%; max-height: 46vh; margin: 1rem 0; background:
 .trace { stroke: #f1cb7f; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 output { display: block; min-height: 3em; color: #f1cb7f; margin-top: 1rem; }
 summary { cursor: pointer; }
+#live-mode { border-top: 1px solid #56685a; margin: 1.4rem 0; }
+#live-controls { display: flex; flex-wrap: wrap; gap: .55rem; }
+button:disabled { opacity: .55; cursor: default; }
+.privacy { color: #c8d2c6; font-size: .91rem; }
+#live-frame { position: relative; }
+#live-video { margin: .75rem 0; cursor: default; }
+#live-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 video { display: block; width: 100%; margin: .75rem 0; cursor: crosshair; }
 #camera-controls { display: flex; gap: .5rem; flex-wrap: wrap; }
 input { display: block; margin: .75rem 0; max-width: 100%; }
@@ -32,6 +40,21 @@ input { display: block; margin: .75rem 0; max-width: 100%; }
 </svg>
 <button id="clear" type="button">Clear</button>
 <output id="result" aria-live="polite">Practice runs on screen. The wand trigger is unavailable.</output>
+<section id="live-mode" aria-labelledby="live-heading">
+<h2 id="live-heading">Live camera casting</h2>
+<p>Set the iPad on a steady surface. Aim the rear camera at a plain wall. Keep faces and bodies out of the frame and move just your hand or wand.</p>
+<div id="live-controls">
+<button id="live-start" type="button">Enable camera</button>
+<button id="live-cast" type="button" disabled>Start spell</button>
+<button id="live-stop" type="button" disabled>Stop camera</button>
+</div>
+<p class="privacy">Camera only. Frames are processed on this iPad and discarded. The camera turns off when you leave this page or after 60 seconds.</p>
+<div id="live-frame" hidden>
+<video id="live-video" playsinline muted aria-label="Live rear-camera preview"></video>
+<canvas id="live-trail" aria-hidden="true"></canvas>
+</div>
+<output id="live-status" role="status">Camera off.</output>
+</section>
 <details>
 <summary>Use the iPad camera</summary>
 <p>Prop up the iPad and record one short spell against a plain background. Pause at the beginning of the gesture. Tap the wand tip, advance the clip, and repeat until you have traced the full gesture. This checks whether the stock tip is visible enough for tracking.</p>
@@ -256,6 +279,170 @@ document.querySelector('#match').addEventListener('click', () => {
   cameraResult.textContent = match ? 'Recognized ' + match + ' from the marked camera path.' :
     'No spell recognized. Try marking more points across the full gesture.';
 });
+const liveStart = document.querySelector('#live-start');
+const liveStop = document.querySelector('#live-stop');
+const liveCast = document.querySelector('#live-cast');
+const liveVideo = document.querySelector('#live-video');
+const liveFrame = document.querySelector('#live-frame');
+const liveStatus = document.querySelector('#live-status');
+const trail = document.querySelector('#live-trail');
+const trailContext = trail.getContext('2d');
+const pixels = document.createElement('canvas');
+const pixelContext = pixels.getContext('2d', {willReadFrequently: true});
+let liveStream = null;
+let cameraRequest = 0;
+let cameraTimer;
+let captureTimer;
+let baseline = null;
+let motion = [];
+let castAt = 0;
+let castName = '';
+
+function motionCenter(reference, current, width, height) {
+  let xSum = 0;
+  let ySum = 0;
+  let changed = 0;
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 2; x < width - 2; x++) {
+      const offset = (y * width + x) * 4;
+      const diff = Math.abs(reference[offset] - current[offset]) +
+        Math.abs(reference[offset + 1] - current[offset + 1]) +
+        Math.abs(reference[offset + 2] - current[offset + 2]);
+      if (diff < 100) continue;
+      changed++;
+      xSum += x;
+      ySum += y;
+    }
+  }
+  if (changed < 10 || changed > width * height * 0.24) return null;
+  return [xSum / changed, ySum / changed];
+}
+
+function stopCamera(message = 'Camera off.') {
+  cameraRequest++;
+  clearTimeout(cameraTimer);
+  clearInterval(captureTimer);
+  liveStream?.getTracks().forEach(track => track.stop());
+  liveStream = null;
+  liveVideo.srcObject = null;
+  liveFrame.hidden = true;
+  traceContextClear();
+  baseline = null;
+  motion = [];
+  liveStart.disabled = false;
+  liveStop.disabled = true;
+  liveCast.disabled = true;
+  liveStatus.textContent = message;
+}
+
+function traceContextClear() {
+  trailContext.clearRect(0, 0, trail.width, trail.height);
+  pixelContext.clearRect(0, 0, pixels.width, pixels.height);
+}
+
+liveStart.addEventListener('click', async () => {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    liveStatus.textContent = 'Open the HTTPS page directly in Safari for live camera access.';
+    return;
+  }
+  const request = ++cameraRequest;
+  liveStart.disabled = true;
+  liveStop.disabled = false;
+  liveStatus.textContent = 'Waiting for camera permission…';
+  cameraTimer = setTimeout(() => stopCamera('Camera request timed out.'), 60000);
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {facingMode: {ideal: 'environment'}, width: {ideal: 640}, frameRate: {ideal: 24}}
+    });
+    if (request !== cameraRequest || document.hidden) {
+      stream.getTracks().forEach(track => track.stop());
+      if (request === cameraRequest) stopCamera();
+      return;
+    }
+    liveStream = stream;
+    for (const track of stream.getTracks()) {
+      track.addEventListener('ended', () => {
+        if (request === cameraRequest) stopCamera('Camera disconnected.');
+      });
+    }
+    liveVideo.srcObject = stream;
+    liveFrame.hidden = false;
+    await liveVideo.play();
+    if (request !== cameraRequest) return;
+    if (!liveVideo.videoWidth || !liveVideo.videoHeight) {
+      stopCamera('The camera did not provide an image. Try enabling it again.');
+      return;
+    }
+    pixels.width = trail.width = 144;
+    pixels.height = trail.height = Math.max(1,
+      Math.round(144 * liveVideo.videoHeight / liveVideo.videoWidth));
+    clearTimeout(cameraTimer);
+    cameraTimer = setTimeout(() => stopCamera('Camera off after 60 seconds.'), 60000);
+    liveCast.disabled = false;
+    liveStatus.textContent = 'Camera on. Clear the frame, select a practice spell, then tap Start spell.';
+  } catch (error) {
+    if (request !== cameraRequest) return;
+    stopCamera(error.name === 'NotAllowedError' ?
+      'Camera permission was not granted. Check Safari permissions or use finger tracing.' :
+      'Camera could not start. Try again or use finger tracing.');
+  }
+});
+
+liveStop.addEventListener('click', () => stopCamera());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !liveStop.disabled) stopCamera();
+});
+window.addEventListener('pagehide', () => stopCamera());
+
+liveCast.addEventListener('click', () => {
+  if (!liveStream) return;
+  liveCast.disabled = true;
+  baseline = null;
+  motion = [];
+  castName = spell.value;
+  castAt = performance.now() + 2000;
+  traceContextClear();
+  liveStatus.textContent = 'Clear the frame. Casting starts in 2 seconds.';
+  captureTimer = setInterval(sampleMotion, 50);
+});
+
+function sampleMotion() {
+  const elapsed = performance.now() - castAt;
+  if (elapsed >= 3100) {
+    clearInterval(captureTimer);
+    liveCast.disabled = false;
+    const width = motion.length ? Math.max(...motion.map(p => p[0])) - Math.min(...motion.map(p => p[0])) : 0;
+    const height = motion.length ? Math.max(...motion.map(p => p[1])) - Math.min(...motion.map(p => p[1])) : 0;
+    const match = motion.length >= 8 && Math.max(width, height) >= 14 ? recognize(motion) : null;
+    baseline = null;
+    motion = [];
+    pixelContext.clearRect(0, 0, pixels.width, pixels.height);
+    liveStatus.textContent = match === castName ? castName + ' recognized on the iPad.' :
+      'No match. Try a larger motion with just your hand visible, or use finger tracing.';
+    return;
+  }
+  if (elapsed < 0 || liveVideo.readyState < 2) return;
+  pixelContext.drawImage(liveVideo, 0, 0, pixels.width, pixels.height);
+  const frame = pixelContext.getImageData(0, 0, pixels.width, pixels.height).data;
+  if (!baseline) {
+    baseline = frame;
+    liveStatus.textContent = 'Cast ' + castName + ' now.';
+    return;
+  }
+  const point = motionCenter(baseline, frame, pixels.width, pixels.height);
+  if (!point) return;
+  const previous = motion.at(-1);
+  if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 1) return;
+  motion.push(point);
+  trailContext.strokeStyle = '#ffdf94';
+  trailContext.lineWidth = 2;
+  if (!previous) return;
+  trailContext.beginPath();
+  trailContext.moveTo(...previous);
+  trailContext.lineTo(...point);
+  trailContext.stroke();
+}
 showGuide();
 </script>
 </html>
