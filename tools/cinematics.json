@@ -1,0 +1,6 @@
+[
+  {"id":"trail","title":"Lantern Trail","caption":"The road lights go out. One lantern remains.","sky":[28,61,63],"moon":[233,214,155],"land":[16,42,37],"terrain":"forest"},
+  {"id":"mire","title":"Glass Mire","caption":"A stolen flame moves beneath the glassy water.","sky":[36,69,75],"moon":[173,219,211],"land":[14,35,42],"terrain":"mire"},
+  {"id":"crown","title":"Hollow Crown","caption":"The Crown Stag guards the last flame.","sky":[86,50,66],"moon":[249,169,118],"land":[35,23,44],"terrain":"crown"},
+  {"id":"home","title":"The Road Home","caption":"The flames return. The road lights shine again.","sky":[66,75,83],"moon":[255,209,133],"land":[28,49,44],"terrain":"forest"}
+]

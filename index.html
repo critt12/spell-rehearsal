@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-r8lb/Xt6U/dOI5be2Xtsi5/yls4eNjW+p0OkrVTgRzs='; style-src 'sha256-2Lh6ewAi7aMxpf9GTko/PUdb6JcezJ1R2025cIScnpo='; media-src blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NXzgbEElk4LcOjJLq673NImmJegsBWmRXZuNvFxy4Ug='; style-src 'sha256-Oe23asCBLapnMfMow1dZJwyWL8SuWmpvLKdHOFXuFNE='; media-src 'self' blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Spell Rehearsal</title>
 <style>
 :root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
@@ -72,6 +72,12 @@ input { display: block; margin: .75rem 0; max-width: 100%; }
 #live-frame::after { content: ''; position: absolute; inset: 12%; border: 1px dashed #f1cb7f;
   border-radius: .65rem; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .lantern { transition: none; } .quest.impact .beast { animation: none; } }
+#cinematic { width: min(36rem, calc(100% - 2rem)); max-height: 90vh; box-sizing: border-box;
+  border: 1px solid #7c8c78; border-radius: 1rem; padding: 1rem; color: #f3eee2; background: #151e19; }
+#cinematic::backdrop { background: #080b09df; }
+#cinematic h2 { margin: .2rem 0; font: 1.8rem Georgia; }
+#cinematic-video { background: #0b100e; border-radius: .6rem; aspect-ratio: 16 / 9; object-fit: contain; cursor: default; }
+#cinematic-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
 </style>
 <main>
 <h1>Spell Rehearsal</h1>
@@ -144,6 +150,16 @@ input { display: block; margin: .75rem 0; max-width: 100%; }
 <label for="file">Choose a JSON file containing one stroke as an array of [x, y] points in order.</label>
 <input id="file" type="file" accept=".json,application/json">
 </details>
+<dialog id="cinematic" aria-labelledby="cinematic-title" aria-describedby="cinematic-caption">
+<h2 id="cinematic-title"></h2>
+<video id="cinematic-video" preload="none" playsinline muted aria-hidden="true"></video>
+<p id="cinematic-caption"></p>
+<p id="cinematic-status" role="status" hidden></p>
+<div id="cinematic-actions">
+<button id="cinematic-skip" type="button" autofocus>Skip scene</button>
+<button id="cinematic-play" type="button" hidden>Play scene</button>
+</div>
+</dialog>
 </main>
 <script>
 'use strict';
@@ -243,12 +259,13 @@ function loadCampaign() {
   return null;
 }
 
-function enterChapter(index) {
+function enterChapter(index, showIntro = false) {
   const chapter = chapters[index];
   campaign = {chapter: index, phase: index === 0 ? 'lantern' : 'fight',
     hp: 10, enemy: chapter.health, turn: 0};
   selectSpell('Lumos');
   renderCampaign(chapter.opening ?? chapter.entry);
+  if (showIntro) playCutscene(chapter.area);
 }
 
 function selectSpell(name) {
@@ -310,7 +327,7 @@ questStart.addEventListener('click', () => {
   if (liveStream) liveStatus.textContent = 'Camera on. Tap Ready to cast for your next spell.';
   const index = campaign?.phase === 'won' ? campaign.chapter + 1 :
     campaign?.phase === 'lost' ? campaign.chapter : 0;
-  enterChapter(index);
+  enterChapter(index, campaign?.phase !== 'lost');
 });
 
 battleSpells.addEventListener('click', event => {
@@ -342,6 +359,7 @@ function advanceQuest(match) {
     renderCampaign(campaign.phase === 'complete' ?
       'The Crown Stag lowers its antlers. The last flame travels home, and the road lights shine again.' :
       chapter.beast + ' retreats. You recovered a stolen flame. The path ahead is open.');
+    if (campaign.phase === 'complete') playCutscene('home');
     return questStatus.textContent;
   }
   const retaliation = ward ? 0 : (heavy ? chapter.heavy : 1);
@@ -704,6 +722,73 @@ function sampleMotion() {
   renderMotion();
   if (now - firstMotionAt >= 350 && matchMotion() === castName) finishCast(castName);
 }
+const cutscenes = /* cutscene-metadata:start */ {"trail": {"title": "Lantern Trail", "caption": "The road lights go out. One lantern remains."}, "mire": {"title": "Glass Mire", "caption": "A stolen flame moves beneath the glassy water."}, "crown": {"title": "Hollow Crown", "caption": "The Crown Stag guards the last flame."}, "home": {"title": "The Road Home", "caption": "The flames return. The road lights shine again."}} /* cutscene-metadata:end */;
+const cinematic = document.querySelector('#cinematic');
+const cinematicVideo = document.querySelector('#cinematic-video');
+const cinematicStatus = document.querySelector('#cinematic-status');
+const cinematicSkip = document.querySelector('#cinematic-skip');
+const cinematicPlay = document.querySelector('#cinematic-play');
+let sceneRequest = 0;
+
+function playCutscene(id) {
+  const scene = cutscenes[id];
+  if (!scene || !cinematic.showModal || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!liveStop.disabled) stopCamera('Camera off during the scene. Enable it again to cast.');
+  if (cinematic.open) closeCutscene();
+  document.querySelector('#cinematic-title').textContent = scene.title;
+  document.querySelector('#cinematic-caption').textContent = scene.caption;
+  cinematicStatus.hidden = true;
+  cinematicPlay.hidden = true;
+  cinematicSkip.textContent = 'Skip scene';
+  cinematicVideo.hidden = false;
+  cinematicVideo.src = './media/' + id + '.mp4';
+  cinematic.showModal();
+  playSceneVideo();
+}
+
+async function playSceneVideo() {
+  const request = ++sceneRequest;
+  try {
+    await cinematicVideo.play();
+    if (request === sceneRequest) cinematicPlay.hidden = true;
+  } catch {
+    if (request !== sceneRequest || !cinematic.open || cinematicVideo.error) return;
+    cinematicPlay.hidden = false;
+  }
+}
+
+function closeCutscene() {
+  sceneRequest++;
+  cinematicVideo.pause();
+  cinematicVideo.removeAttribute('src');
+  cinematicVideo.load();
+  if (cinematic.open) cinematic.close();
+}
+
+cinematicSkip.addEventListener('click', closeCutscene);
+cinematicPlay.addEventListener('click', playSceneVideo);
+cinematicVideo.addEventListener('ended', closeCutscene);
+cinematicVideo.addEventListener('error', () => {
+  if (!cinematic.open || !cinematicVideo.getAttribute('src')) return;
+  cinematicVideo.hidden = true;
+  cinematicPlay.hidden = true;
+  cinematicStatus.hidden = false;
+  cinematicStatus.textContent = 'Scene video unavailable.';
+  cinematicSkip.textContent = 'Continue';
+});
+cinematic.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeCutscene();
+});
+window.addEventListener('pagehide', closeCutscene);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && cinematic.open) {
+    sceneRequest++;
+    cinematicVideo.pause();
+    if (!cinematicVideo.error) cinematicPlay.hidden = false;
+  }
+});
+
 showGuide();
 if (campaign) {
   if (campaign.phase === 'fight') selectSpell(enemyCharges(campaign.turn) ? 'Nox' : 'Lumos');
