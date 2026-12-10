@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vdfAn/TRtcs1iOhTd7hsM/fsB3vvqI1gKwySMQhiu0U='; style-src 'sha256-MlCy/EHeqs7ItwIZR4d334IW1fV6L/fQcsy4QGgB/ik='; media-src blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-r8lb/Xt6U/dOI5be2Xtsi5/yls4eNjW+p0OkrVTgRzs='; style-src 'sha256-2Lh6ewAi7aMxpf9GTko/PUdb6JcezJ1R2025cIScnpo='; media-src blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Spell Rehearsal</title>
 <style>
 :root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
@@ -27,27 +27,74 @@ button:disabled { opacity: .55; cursor: default; }
 video { display: block; width: 100%; margin: .75rem 0; cursor: crosshair; }
 #camera-controls { display: flex; gap: .5rem; flex-wrap: wrap; }
 input { display: block; margin: .75rem 0; max-width: 100%; }
-.quest { border: 1px solid #536451; border-radius: 1rem; padding: 1.1rem; margin: 1.2rem 0; }
-.quest h2 { margin: 0; font: 1.6rem Georgia; }
-.quest-scene { min-height: 8rem; display: grid; place-items: center; overflow: hidden;
-  border-radius: .75rem; margin: .8rem 0; background: radial-gradient(ellipse at bottom, #253b33, #101916 72%); }
-.lantern { width: 2.2rem; height: 3rem; border: 3px solid #bfa579; border-radius: .9rem .9rem .55rem .55rem;
+[hidden] { display: none !important; }
+.quest { border: 1px solid #536451; border-radius: 1.15rem; padding: clamp(1rem, 4vw, 1.5rem); margin: 1.2rem 0; background: #18211d; }
+.quest h2 { margin: 0; font: 2rem Georgia; }
+.quest-scene { position: relative; isolation: isolate; min-height: clamp(11rem, 40vw, 17rem); display: grid; place-items: center;
+  overflow: hidden; border-radius: .85rem; margin: .8rem 0; border: 1px solid #4a5c4d;
+  background: radial-gradient(ellipse at 67% 29%, #527468 0%, #223f37 37%, #101916 74%); }
+.quest-scene::before, .quest-scene::after { content: ''; position: absolute; inset: 14% -12% -30%; z-index: -1;
+  background: repeating-linear-gradient(77deg, transparent 0 10%, #132923 10% 12%, transparent 12% 23%, #0b1916 23% 26%);
+  transform: skew(-8deg); }
+.quest-scene::after { inset: 52% -8% -25%; background: radial-gradient(ellipse, #647151 0%, #152820 70%);
+  transform: rotate(-8deg); opacity: .75; }
+.quest[data-area="mire"] .quest-scene { background: radial-gradient(ellipse at 62% 33%, #476b68, #1f3938 46%, #111a22 83%); }
+.quest[data-area="crown"] .quest-scene { background: radial-gradient(ellipse at 60% 25%, #9c684e, #493744 41%, #211e2f 77%); }
+.lantern { width: 2.4rem; height: 3.2rem; border: 3px solid #bfa579; border-radius: .9rem .9rem .55rem .55rem;
   background: #27281d; box-shadow: 0 0 0 .3rem #161b15; transition: background .2s, box-shadow .2s; }
-.quest[data-stage="1"] .lantern, .quest[data-stage="2"] .lantern {
-  background: #ffdb82; box-shadow: 0 0 1.5rem .35rem #f2b75c, 0 0 4rem 1.6rem #6e4b21; }
-.quest[data-stage="2"] .quest-scene { background: radial-gradient(ellipse at bottom, #7e6239, #263f33 74%); }
+.quest[data-lit="true"] .lantern { background: #ffdb82; box-shadow: 0 0 1.5rem .35rem #f2b75c, 0 0 4rem 1.6rem #6e4b21; }
+.lantern.torch { position: absolute; left: 12%; bottom: 17%; transform: scale(.65); }
+.beast { position: relative; width: 8rem; height: 5rem; border-radius: 55% 45% 36% 41%;
+  background: linear-gradient(160deg,#43564a,#111c21 67%); filter: drop-shadow(0 1.2rem .6rem #101918); }
+.beast::before, .beast::after { content: ''; position: absolute; width: 2rem; height: 2.6rem; top: -1.2rem;
+  background: #25332f; border-radius: 16% 70% 25% 75%; transform: rotate(15deg); }
+.beast::before { left: .75rem; }
+.beast::after { right: .75rem; transform: scaleX(-1) rotate(15deg); }
+.beast-face { position: absolute; inset: 24% 21% 28%; display: flex; justify-content: space-between; align-items: center; }
+.beast-face i { width: .65rem; height: .35rem; background: #f6cc78; border-radius: 70%;
+  box-shadow: 0 0 .8rem .16rem #ed9d4b; }
+.quest[data-area="mire"] .beast { border-radius: 25% 25% 38% 38%; background: linear-gradient(145deg,#65817a,#142b30 65%); }
+.quest[data-area="mire"] .beast::before, .quest[data-area="mire"] .beast::after { border-radius: 12%; }
+.quest[data-area="crown"] .beast { width: 10rem; height: 5.7rem; background: linear-gradient(140deg,#60506a,#231d30 63%); }
+.quest[data-area="crown"] .beast::before, .quest[data-area="crown"] .beast::after { height: 3.3rem; background: #3f304a; }
 #quest-status { min-height: 0; margin: .65rem 0; }
+#chapter-progress { margin: 0 0 .4rem; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .45rem .85rem; color: #bac5b9; font-size: .83rem; }
+#chapter-progress [aria-current] { color: #ffe1a2; text-decoration: underline; text-underline-offset: .25em; }
+.combat-hud { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .7rem; }
+.combat-hud label { display: grid; gap: .3rem; font-size: .85rem; }
+.combat-hud progress { width: 100%; accent-color: #dfc389; }
+#battle-intent { color: #ffe2a4; margin: .65rem 0; }
+#battle-spells { display: flex; flex-wrap: wrap; gap: .45rem; margin: .65rem 0; }
+#battle-spells [aria-pressed="false"] { color: #f3eee2; background: #26362e; border: 1px solid #899687; }
+.quest.impact .beast { animation: recoil .28s ease-out; }
+.quest.ward .quest-scene { box-shadow: inset 0 0 1.2rem #9bd0dd; }
+@keyframes recoil { 50% { transform: translateX(.75rem); } }
 #live-frame::after { content: ''; position: absolute; inset: 12%; border: 1px dashed #f1cb7f;
   border-radius: .65rem; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .lantern { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lantern { transition: none; } .quest.impact .beast { animation: none; } }
 </style>
 <main>
 <h1>Spell Rehearsal</h1>
-<section class="quest" id="quest" data-stage="-1" aria-labelledby="quest-title">
+<section class="quest" id="quest" aria-labelledby="quest-title">
+<ol id="chapter-progress" aria-label="Campaign route">
+<li>Lantern Trail</li><li>Glass Mire</li><li>Hollow Crown</li>
+</ol>
 <h2 id="quest-title">The Lost Lantern</h2>
-<div class="quest-scene" aria-hidden="true"><div class="lantern"></div></div>
-<output id="quest-status" role="status">Restore the lantern and open the forest gate.</output>
-<button id="quest-start" type="button">Start adventure</button>
+<div class="quest-scene" aria-hidden="true">
+<div id="quest-lantern" class="lantern"></div>
+<div id="quest-beast" class="beast" hidden><span class="beast-face"><i></i><i></i></span></div>
+</div>
+<div id="combat-hud" class="combat-hud" hidden>
+<label><span id="player-health">Your health</span><progress id="player-meter" max="10" value="10"></progress></label>
+<label><span id="beast-health">Beast health</span><progress id="beast-meter" max="6" value="6"></progress></label>
+</div>
+<p id="battle-intent" hidden></p>
+<output id="quest-status" role="status">The Hollow Crown swallowed the road lights. Carry the last lantern into the forest and bring the lights home.</output>
+<div id="battle-spells" hidden>
+<button type="button" data-spell="Lumos" aria-pressed="true">Lumos · Light strike</button>
+<button type="button" data-spell="Nox" aria-pressed="false">Nox · Ward and counter</button>
+</div>
+<button id="quest-start" type="button">Begin journey</button>
 </section>
 <p>Draw the guide in one stroke, starting at the gold dot. These are practice gestures for the home station.</p>
 <label for="spell">Practice spell</label>
@@ -164,35 +211,148 @@ let points = [];
 const quest = document.querySelector('#quest');
 const questStatus = document.querySelector('#quest-status');
 const questStart = document.querySelector('#quest-start');
-const questSpells = ['Lumos', 'Nox'];
-const questMessages = [
-  'The forest trail is dark. Cast Lumos to light the lantern.',
-  'The lantern reveals a rune. Trace Nox to open the gate.',
-  'The gate is open. You restored the path through the forest.'
+const route = document.querySelectorAll('#chapter-progress li');
+const battleSpells = document.querySelector('#battle-spells');
+const campaignKey = 'lost-lantern-campaign-v1';
+const chapters = [
+  {name: 'Lantern Trail', area: 'trail', beast: 'Briar Wolf', health: 6, heavy: 3,
+    opening: 'The last lantern has gone dark. Cast Lumos to see what is blocking the trail.',
+    entry: 'A Briar Wolf steps out of the thorns. Defeat it to find the path to the mire.'},
+  {name: 'Glass Mire', area: 'mire', beast: 'Mire Golem', health: 8, heavy: 4,
+    entry: 'A stone guardian rises between the stepping stones. Its chest holds a stolen flame.'},
+  {name: 'Hollow Crown', area: 'crown', beast: 'Crown Stag', health: 11, heavy: 5,
+    entry: 'The Crown Stag guards the last flame beneath the hollow tree. Read its attacks and break its hold.'}
 ];
-let questStage = -1;
+let campaign = loadCampaign();
+let effectTimer;
 
-function updateQuest() {
-  const activeQuest = questStage >= 0 && questStage < questSpells.length;
-  quest.dataset.stage = questStage;
-  questStatus.textContent = questMessages[questStage];
-  questStart.textContent = activeQuest ? 'Restart adventure' : 'Play again';
-  spell.disabled = activeQuest;
-  if (activeQuest) spell.value = questSpells[questStage];
+function loadCampaign() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(campaignKey));
+    const chapter = chapters[saved?.chapter];
+    if (Number.isInteger(saved?.chapter) && chapter && Number.isInteger(saved.hp) &&
+        saved.hp >= 0 && saved.hp <= 10 && Number.isInteger(saved.enemy) &&
+        saved.enemy >= 0 && saved.enemy <= chapter.health && Number.isInteger(saved.turn) &&
+        saved.turn >= 0 && saved.turn <= 100 &&
+        ['fight','lantern','won','lost','complete'].includes(saved.phase) &&
+        (saved.phase !== 'fight' || (saved.hp > 0 && saved.enemy > 0)) &&
+        (saved.phase !== 'complete' || saved.chapter === chapters.length - 1)) return saved;
+  } catch {
+    // Safari may disable local storage. The campaign still plays for this session.
+  }
+  return null;
+}
+
+function enterChapter(index) {
+  const chapter = chapters[index];
+  campaign = {chapter: index, phase: index === 0 ? 'lantern' : 'fight',
+    hp: 10, enemy: chapter.health, turn: 0};
+  selectSpell('Lumos');
+  renderCampaign(chapter.opening ?? chapter.entry);
+}
+
+function selectSpell(name) {
+  spell.value = name;
   showGuide();
+  for (const button of battleSpells.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', button.dataset.spell === name);
+  }
+}
+
+function enemyCharges(turn) {
+  return turn % 3 === 1;
+}
+
+function renderCampaign(message) {
+  if (!campaign) return;
+  const chapter = chapters[campaign.chapter];
+  const fighting = campaign.phase === 'fight';
+  const displayBattle = fighting || campaign.phase === 'lost';
+  quest.dataset.area = chapter.area;
+  quest.dataset.lit = campaign.phase !== 'lantern';
+  document.querySelector('#quest-title').textContent = chapter.name;
+  route.forEach((item, index) => {
+    if (index === campaign.chapter) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  });
+  document.querySelector('#quest-beast').hidden = !displayBattle;
+  document.querySelector('#quest-lantern').classList.toggle('torch', displayBattle);
+  document.querySelector('#combat-hud').hidden = !displayBattle;
+  battleSpells.hidden = !fighting;
+  const intent = document.querySelector('#battle-intent');
+  intent.hidden = !fighting;
+  intent.textContent = enemyCharges(campaign.turn) ?
+    chapter.beast + ' is winding up a heavy attack. Cast Nox to block and counter.' :
+    chapter.beast + ' is exposed. Cast Lumos to strike.';
+  document.querySelector('#player-meter').value = campaign.hp;
+  document.querySelector('#player-health').textContent = 'Your health ' + campaign.hp + '/10';
+  const enemy = document.querySelector('#beast-meter');
+  enemy.max = chapter.health;
+  enemy.value = campaign.enemy;
+  document.querySelector('#beast-health').textContent = chapter.beast + ' ' + campaign.enemy + '/' + chapter.health;
+  spell.disabled = fighting || campaign.phase === 'lantern';
+  questStart.hidden = spell.disabled;
+  questStart.textContent = {won: 'Travel onward', lost: 'Retry chapter',
+    complete: 'Play campaign again'}[campaign.phase] ?? 'Continue';
+  questStatus.textContent = message;
+  try { localStorage.setItem(campaignKey, JSON.stringify(campaign)); } catch {}
+}
+
+function showBattleEffect(name) {
+  quest.classList.remove('impact', 'ward');
+  clearTimeout(effectTimer);
+  quest.classList.add(name);
+  effectTimer = setTimeout(() => quest.classList.remove(name), 310);
 }
 
 questStart.addEventListener('click', () => {
   cancelCast();
-  if (liveStream) liveStatus.textContent = 'Camera on. Tap Ready to cast for the first spell.';
-  questStage = 0;
-  updateQuest();
+  if (liveStream) liveStatus.textContent = 'Camera on. Tap Ready to cast for your next spell.';
+  const index = campaign?.phase === 'won' ? campaign.chapter + 1 :
+    campaign?.phase === 'lost' ? campaign.chapter : 0;
+  enterChapter(index);
+});
+
+battleSpells.addEventListener('click', event => {
+  const button = event.target.closest('button[data-spell]');
+  if (!button) return;
+  if (liveCast.disabled && liveStream) {
+    cancelCast();
+    liveStatus.textContent = 'Spell changed. Tap Ready to cast.';
+  }
+  selectSpell(button.dataset.spell);
 });
 
 function advanceQuest(match) {
-  if (questStage < 0 || questStage >= questSpells.length || match !== questSpells[questStage]) return;
-  questStage++;
-  updateQuest();
+  if (!campaign) return;
+  const chapter = chapters[campaign.chapter];
+  if (campaign.phase === 'lantern' && match === 'Lumos') {
+    campaign.phase = 'fight';
+    renderCampaign(chapter.entry);
+    return questStatus.textContent;
+  }
+  if (campaign.phase !== 'fight') return;
+  const heavy = enemyCharges(campaign.turn);
+  const ward = match === 'Nox';
+  const damage = ward ? (heavy ? 2 : 0) : 3;
+  campaign.enemy = Math.max(0, campaign.enemy - damage);
+  showBattleEffect(ward ? 'ward' : 'impact');
+  if (!campaign.enemy) {
+    campaign.phase = campaign.chapter === chapters.length - 1 ? 'complete' : 'won';
+    renderCampaign(campaign.phase === 'complete' ?
+      'The Crown Stag lowers its antlers. The last flame travels home, and the road lights shine again.' :
+      chapter.beast + ' retreats. You recovered a stolen flame. The path ahead is open.');
+    return questStatus.textContent;
+  }
+  const retaliation = ward ? 0 : (heavy ? chapter.heavy : 1);
+  campaign.hp = Math.max(0, campaign.hp - retaliation);
+  campaign.turn++;
+  if (!campaign.hp) campaign.phase = 'lost';
+  renderCampaign(campaign.phase === 'lost' ? 'Your lantern goes dim. Retry from the start of this chapter.' :
+    ward ? (heavy ? 'Ward blocks the charge and counters for 2.' : 'Ward absorbs the attack. The beast holds its ground.') :
+    'Light strike deals 3. The beast strikes back for ' + retaliation + '.');
+  if (campaign.phase === 'fight') selectSpell(enemyCharges(campaign.turn) ? 'Nox' : 'Lumos');
+  return questStatus.textContent;
 }
 
 function showGuide() {
@@ -207,10 +367,10 @@ function showGuide() {
 function report(path, advancesAdventure = false) {
   const match = recognize(path);
   const selected = spell.value;
-  if (match && advancesAdventure) advanceQuest(match);
-  result.textContent = match ? 'Recognized ' + match + (match === selected ?
+  const outcome = match && advancesAdventure ? advanceQuest(match) : null;
+  result.textContent = outcome || (match ? 'Recognized ' + match + (match === selected ?
     ' in practice.' : '. Select that guide or try the current gesture again.') :
-    'No spell recognized. Follow the guide from the gold dot.';
+    'No spell recognized. Follow the guide from the gold dot.');
 }
 
 function pointAt(event) {
@@ -488,9 +648,8 @@ function matchMotion() {
 function finishCast(match) {
   cancelCast();
   if (match === castName) {
-    advanceQuest(match);
-    liveStatus.textContent = match + ' recognized. ' +
-      (questStage === questSpells.length ? 'Adventure complete.' : 'Ready for another cast.');
+    const outcome = advanceQuest(match);
+    liveStatus.textContent = outcome || match + ' recognized. Ready for another cast.';
     return;
   }
   liveStatus.textContent = 'No match. Try a larger, slower gesture inside the frame.';
@@ -546,5 +705,12 @@ function sampleMotion() {
   if (now - firstMotionAt >= 350 && matchMotion() === castName) finishCast(castName);
 }
 showGuide();
+if (campaign) {
+  if (campaign.phase === 'fight') selectSpell(enemyCharges(campaign.turn) ? 'Nox' : 'Lumos');
+  renderCampaign(campaign.phase === 'complete' ? 'Campaign complete. The road lights shine again.' :
+    campaign.phase === 'won' ? 'A stolen flame is restored. Travel onward.' :
+    campaign.phase === 'lost' ? 'Your lantern went dim. Retry this chapter.' :
+    campaign.phase === 'lantern' ? chapters[campaign.chapter].opening : 'Your journey resumes mid-battle.');
+}
 </script>
 </html>
