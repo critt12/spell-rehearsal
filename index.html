@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spell Rehearsal</title>
+<style>
+:root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
+main { max-width: 38rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+h1 { font: normal clamp(2.4rem, 8vw, 4rem) Georgia; margin: .3em 0; }
+p { line-height: 1.5; }
+button, select { font: inherit; padding: .6rem; border-radius: .5rem; }
+button { background: #dfc389; color: #171a16; border: 0; cursor: pointer; }
+svg { display: block; width: 100%; max-height: 46vh; margin: 1rem 0; background: #1d2420;
+  border: 1px solid #56685a; border-radius: 1rem; touch-action: none; }
+.guide { stroke: #96aa97; stroke-width: 3; stroke-dasharray: 5 8; fill: none; }
+.trace { stroke: #f1cb7f; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+output { display: block; min-height: 3em; color: #f1cb7f; margin-top: 1rem; }
+summary { cursor: pointer; }
+video { display: block; width: 100%; margin: .75rem 0; cursor: crosshair; }
+#camera-controls { display: flex; gap: .5rem; flex-wrap: wrap; }
+input { display: block; margin: .75rem 0; max-width: 100%; }
+</style>
+<main>
+<h1>Spell Rehearsal</h1>
+<p>Draw the guide in one stroke, starting at the gold dot. These are practice gestures for the home station.</p>
+<label for="spell">Practice spell</label>
+<select id="spell"><option>Lumos</option><option>Nox</option></select>
+<svg id="pad" viewBox="0 0 360 280" aria-label="Touch drawing area for the selected practice spell">
+  <polyline class="guide" id="guide"></polyline>
+  <circle id="start" r="6" fill="#f1cb7f"></circle>
+  <polyline class="trace" id="trace"></polyline>
+</svg>
+<button id="clear" type="button">Clear</button>
+<output id="result" aria-live="polite">Practice runs on screen. The wand trigger is unavailable.</output>
+<details>
+<summary>Use the iPad camera</summary>
+<p>Prop up the iPad and record one short spell against a plain background. Pause at the beginning of the gesture. Tap the wand tip, advance the clip, and repeat until you have traced the full gesture. This checks whether the stock tip is visible enough for tracking.</p>
+<label for="clip">Record a clip or choose a video</label>
+<input id="clip" type="file" accept="video/*" capture="environment">
+<div id="camera-review" hidden>
+<video id="video" playsinline muted aria-label="Recorded spell. Tap the visible wand tip while paused."></video>
+<div id="camera-controls">
+<button id="back" type="button">Back 0.1 s</button>
+<button id="forward" type="button">Forward 0.1 s</button>
+<button id="undo" type="button">Undo point</button>
+<button id="match" type="button">Check gesture</button>
+</div>
+<label for="position">Clip position</label>
+<input id="position" type="range" min="0" max="1" step="0.01" value="0">
+</div>
+<output id="camera-result" aria-live="polite">Video stays on this device.</output>
+</details>
+<details>
+<summary>Test a recorded tracker path</summary>
+<label for="file">Choose a JSON file containing one stroke as an array of [x, y] points in order.</label>
+<input id="file" type="file" accept=".json,application/json">
+</details>
+</main>
+<script>
+'use strict';
+const samples = 48;
+const templates = {
+  Lumos: Array.from({length: 49}, (_, i) => {
+    const angle = 2 * Math.PI * i / 48 - Math.PI / 2;
+    return [180 + 84 * Math.cos(angle), 140 + 84 * Math.sin(angle)];
+  }),
+  Nox: [[92, 214], [92, 65], [268, 214], [268, 65]]
+};
+
+function normalize(points) {
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) {
+    const [x, y] = points[i];
+    const [previousX, previousY] = points[i - 1];
+    lengths.push(lengths[i - 1] + Math.hypot(x - previousX, y - previousY));
+  }
+  const total = lengths.at(-1);
+  if (!Number.isFinite(total) || total === 0) return null;
+  const evenlySpaced = [points[0]];
+  let segment = 1;
+  for (let i = 1; i < samples - 1; i++) {
+    const distance = total * i / (samples - 1);
+    while (lengths[segment] < distance) segment++;
+    const ratio = (distance - lengths[segment - 1]) / (lengths[segment] - lengths[segment - 1]);
+    const previous = points[segment - 1];
+    evenlySpaced.push(previous.map((value, axis) => value + ratio * (points[segment][axis] - value)));
+  }
+  evenlySpaced.push(points.at(-1));
+  const axes = [0, 1].map(axis => evenlySpaced.map(point => point[axis]));
+  const scale = Math.max(...axes.map(axis => Math.max(...axis) - Math.min(...axis)));
+  const center = axes.map(axis => axis.reduce((sum, n) => sum + n, 0) / samples);
+  return evenlySpaced.map(point => point.map((n, axis) => (n - center[axis]) / scale));
+}
+
+const normalizedTemplates = Object.fromEntries(
+  Object.entries(templates).map(([name, points]) => [name, normalize(points)])
+);
+
+function recognize(points) {
+  if (!Array.isArray(points) || points.length < 4 || points.length > 12000 ||
+      !points.every(point => Array.isArray(point) && point.length === 2 &&
+        point.every(value => Number.isFinite(value) && Math.abs(value) <= 1e7))) return null;
+  const path = normalize(points);
+  if (!path) return null;
+  const scores = Object.entries(normalizedTemplates).map(([name, template]) => {
+    const score = path.reduce((sum, [x, y], i) =>
+      sum + Math.hypot(x - template[i][0], y - template[i][1]), 0) / samples;
+    return {name, score};
+  }).sort((a, b) => a.score - b.score);
+  const [best, second] = scores;
+  return best.score <= 0.16 && second.score - best.score >= 0.06 ? best.name : null;
+}
+
+const pad = document.querySelector('#pad');
+const spell = document.querySelector('#spell');
+const trace = document.querySelector('#trace');
+const guide = document.querySelector('#guide');
+const start = document.querySelector('#start');
+const result = document.querySelector('#result');
+let active = null;
+let points = [];
+
+function showGuide() {
+  const shape = templates[spell.value];
+  guide.setAttribute('points', shape.join(' '));
+  start.setAttribute('cx', shape[0][0]);
+  start.setAttribute('cy', shape[0][1]);
+  trace.removeAttribute('points');
+  result.textContent = spell.value === 'Lumos' ? 'Trace the circle clockwise.' : 'Start at the bottom left and trace up, down, then up.';
+}
+
+function report(path) {
+  const match = recognize(path);
+  result.textContent = match ? 'Recognized ' + match + (match === spell.value ?
+    ' in practice.' : '. Select that guide or try the current gesture again.') :
+    'No spell recognized. Follow the guide from the gold dot.';
+}
+
+function pointAt(event) {
+  const location = new DOMPoint(event.clientX, event.clientY)
+    .matrixTransform(pad.getScreenCTM().inverse());
+  return [location.x, location.y];
+}
+
+pad.addEventListener('pointerdown', event => {
+  if (active !== null || event.button !== 0) return;
+  active = event.pointerId;
+  pad.setPointerCapture(active);
+  points = [pointAt(event)];
+  trace.removeAttribute('points');
+  result.textContent = 'Tracing…';
+});
+pad.addEventListener('pointermove', event => {
+  if (event.pointerId !== active || points.length >= 12000) return;
+  points.push(pointAt(event));
+  trace.setAttribute('points', points.join(' '));
+});
+pad.addEventListener('pointerup', event => {
+  if (event.pointerId !== active) return;
+  active = null;
+  points.push(pointAt(event));
+  const span = Math.max(...[0, 1].map(axis => {
+    const coordinates = points.map(point => point[axis]);
+    return Math.max(...coordinates) - Math.min(...coordinates);
+  }));
+  if (span < 35) {
+    result.textContent = 'Draw a larger stroke.';
+    return;
+  }
+  report(points);
+});
+pad.addEventListener('lostpointercapture', () => {
+  if (active !== null) {
+    active = null;
+    showGuide();
+  }
+});
+spell.addEventListener('change', showGuide);
+document.querySelector('#clear').addEventListener('click', showGuide);
+document.querySelector('#file').addEventListener('change', async event => {
+  const file = event.currentTarget.files[0];
+  event.currentTarget.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 512000) throw new Error('Path file too large');
+    const path = JSON.parse(await file.text());
+    trace.removeAttribute('points');
+    report(path);
+  } catch {
+    result.textContent = 'Choose a valid tracker path JSON file under 500 KB.';
+  }
+});
+const clip = document.querySelector('#clip');
+const video = document.querySelector('#video');
+const review = document.querySelector('#camera-review');
+const position = document.querySelector('#position');
+const cameraResult = document.querySelector('#camera-result');
+let videoUrl = null;
+let cameraPoints = [];
+
+clip.addEventListener('change', () => {
+  const file = clip.files[0];
+  if (!file) return;
+  review.hidden = true;
+  cameraPoints = [];
+  if (videoUrl) URL.revokeObjectURL(videoUrl);
+  videoUrl = URL.createObjectURL(file);
+  video.src = videoUrl;
+  cameraResult.textContent = 'Opening clip…';
+  clip.value = '';
+});
+video.addEventListener('loadedmetadata', () => {
+  if (!Number.isFinite(video.duration) || video.duration <= 0) {
+    cameraResult.textContent = 'Choose a short recorded video with a known duration.';
+    return;
+  }
+  position.max = video.duration;
+  position.value = 0;
+  review.hidden = false;
+  cameraResult.textContent = 'Move to the start of the gesture and tap the wand tip.';
+});
+video.addEventListener('error', () => {
+  review.hidden = true;
+  cameraResult.textContent = 'Safari could not open that video. Try a short clip recorded on the iPad.';
+});
+video.addEventListener('seeked', () => { position.value = video.currentTime; });
+function seek(time) {
+  video.currentTime = Math.max(0, Math.min(time, video.duration));
+}
+position.addEventListener('input', () => seek(Number(position.value)));
+document.querySelector('#back').addEventListener('click', () => seek(video.currentTime - 0.1));
+document.querySelector('#forward').addEventListener('click', () => seek(video.currentTime + 0.1));
+document.querySelector('#undo').addEventListener('click', () => {
+  cameraPoints.pop();
+  cameraResult.textContent = cameraPoints.length + ' points marked.';
+});
+video.addEventListener('click', event => {
+  if (video.seeking || !video.videoWidth || cameraPoints.length >= 200) return;
+  const last = cameraPoints.at(-1);
+  if (last && video.currentTime <= last.time + 0.001) {
+    cameraResult.textContent = 'Advance the video before marking another point, or undo the last mark.';
+    return;
+  }
+  const bounds = video.getBoundingClientRect();
+  const point = [(event.clientX - bounds.left) / bounds.width * video.videoWidth,
+    (event.clientY - bounds.top) / bounds.height * video.videoHeight];
+  cameraPoints.push({point, time: video.currentTime});
+  cameraResult.textContent = cameraPoints.length + ' points marked. Advance and mark the tip again.';
+});
+document.querySelector('#match').addEventListener('click', () => {
+  if (cameraPoints.length < 4) {
+    cameraResult.textContent = 'Mark at least four points across the gesture.';
+    return;
+  }
+  const match = recognize(cameraPoints.map(sample => sample.point));
+  cameraResult.textContent = match ? 'Recognized ' + match + ' from the marked camera path.' :
+    'No spell recognized. Try marking more points across the full gesture.';
+});
+showGuide();
+</script>
+</html>
