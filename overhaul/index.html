@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6VYosSniUSnA4Z3RXsp2IyUfR9BgD8LSPxPSZFAh9rc='; style-src 'sha256-9DbGUD9GSb+1S3vfnZV0muHrTQAZrmoR8pNvjJWMlU4='; media-src 'self' blob:; connect-src 'self'; img-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LiTyOURkob0X9SGsWu0QPZs9T/dFWQbvAwlCRplalB8='; style-src 'sha256-B7BQ5bKKAeQpclL+EC/5pvx7DOpPmmf59ATuJcga51M='; media-src 'self' blob:; connect-src 'self'; img-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Wanderfull · Lantern Trail</title>
 <style>
 :root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
@@ -62,6 +62,8 @@ body.playing-forest { overflow: hidden; }
   object-position: center 44%; opacity: .9; pointer-events: none; }
 #forest-asset-status { color: #c9d8c0; font-size: .73rem; }
 #overhaul-status:empty { display: none; }
+#overhaul-review { margin: .8rem 0 0; border: 1px solid #546456; border-radius: .65rem; }
+#overhaul-review button { margin: .2rem .2rem .2rem 0; }
 #forest-view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .forest-top, .forest-bottom { position: absolute; inset-inline: 0; display: flex; justify-content: space-between; gap: .65rem; padding: .8rem max(1rem,env(safe-area-inset-right)) .8rem max(1rem,env(safe-area-inset-left)); pointer-events: none; }
 .forest-top { top: 0; padding-top: max(.8rem,env(safe-area-inset-top)); background: linear-gradient(#05100ddf, transparent); }
@@ -122,6 +124,11 @@ body.playing-forest { overflow: hidden; }
 <button type="button" data-spell="Nox" aria-pressed="false">Hushward · Ward and counter</button>
 </div>
 <button id="quest-start" type="button">Begin journey</button><p id="overhaul-status" role="status"></p>
+<fieldset id="overhaul-review"><legend>Explore the rebuilt scenery</legend>
+<button type="button" data-review="overlook">Overlook</button>
+<button type="button" data-review="bridge">Bridge deck</button>
+<button type="button" data-review="station">Waystation</button>
+</fieldset>
 <button id="open-forest" type="button" hidden>Enter 3D Lantern Trail</button>
 </section>
 <p>Draw the spell in one stroke from the gold dot, or use live camera casting below.</p>
@@ -366,7 +373,11 @@ function showBattleEffect(name) {
 }
 
 questStart.addEventListener('click', () => {
-  if (!campaign && openForest()) return;
+  if (!campaign) {
+    if (forestLoading) return;
+    forestReview=null;
+    if (openForest()) return;
+  }
   cancelCast();
   if (liveStream) liveStatus.textContent = 'Camera on. Tap Ready to cast for your next spell.';
   const index = campaign?.phase === 'won' ? campaign.chapter + 1 :
@@ -1407,7 +1418,7 @@ function createForestRenderer(canvas,assets) {
     draw(models.water);
     for(const model of models.authored)draw(model);
     draw(models.scenery);
-    if(state.stage<2)draw(models.gate);
+    if(state.stage<2&&!state.review)draw(models.gate);
     draw(models.keeper,-2.1,0,8);
     if(state.stage===2&&state.wolfHp>0)draw(models.wolf,state.wolfX,state.tell>0?.1:0,state.wolfZ,
       Math.atan2(state.wolfX-x,state.wolfZ-z));
@@ -1462,7 +1473,7 @@ function drawForestSoftware(canvas,context,models) {
     collect(models.water);
     for(const model of models.authored)collect(model);
     collect(models.scenery);
-    if(state.stage<2)collect(models.gate);
+    if(state.stage<2&&!state.review)collect(models.gate);
     collect(models.keeper,-2.1,0,8);
     if(state.stage===2&&state.wolfHp>0)collect(models.wolf,state.wolfX,state.tell>0?.1:0,state.wolfZ,
       Math.atan2(state.wolfX-state.x,state.wolfZ-state.z));
@@ -1523,6 +1534,12 @@ function saveForest() {
   try{localStorage.setItem(forestSaveKey,JSON.stringify({stage:forestState.stage,charm:forestState.charm}));}catch{}
 }
 
+const reviewViews = {
+  overlook: [0,13.5,0,-.06,'Overlook'],
+  bridge: [0,1.85,0,-.20,'Bridge deck'],
+  station: [-.20,9.08,-1,-.05,'Keeper’s waystation']
+};
+let forestReview = null;
 let forestLoading = false;
 function openForest() {
   if(forestActive || forestLoading)return true;
@@ -1540,6 +1557,7 @@ function openForest() {
     startLoadedForest();
   }).catch(error=>{
     console.error(error);
+    forestReview=null;
     status.textContent='Lantern Trail assets could not open. Reload the page and try again.';
   }).finally(()=>{forestLoading=false;});
   return true;
@@ -1549,14 +1567,19 @@ function startLoadedForest() {
   cancelCast();
   if(typeof cinematic!=='undefined' && cinematic.open)closeCutscene();
   forestActive=true;
-  forestState=readForestSave();
+  forestState=forestReview ? forestInitial(1) : readForestSave();
+  if(forestReview){
+    [forestState.x,forestState.z,forestState.yaw,forestState.pitch]=reviewViews[forestReview];
+    forestState.review=true;
+  }
   forest.hidden=false;
   document.body.classList.add('playing-forest');
   forestPanel.append(forestCamera);
   cameraSpell.value='Lumos';
   forestTime=null;
   updateForestUI();
-  forestMessage(forestState.stage===0 ? 'Drag Move to walk. Swipe the scene to look. Find the keeper by the light.' :
+  forestMessage(forestReview ? 'Move or look around. Campaign progress is paused.' :
+    forestState.stage===0 ? 'Drag Move to walk. Swipe the scene to look. Find the keeper by the light.' :
     forestState.stage===1 ? 'Cast Kindle at the bridge ward. Explore the grove first if you like.' :
     'Checkpoint restored.',4);
   document.querySelector('#forest-exit').focus({preventScroll:true});
@@ -1567,6 +1590,7 @@ function startLoadedForest() {
 function closeForest() {
   if(!forestActive)return;
   forestActive=false;
+  forestReview=null;
   cancelAnimationFrame(forestFrame);
   if(!liveStop.disabled)stopCamera();
   forestPanel.hidden=true;
@@ -1597,8 +1621,9 @@ function forestWall(x,z,stage){
 }
 function moveForest(dx,dz) {
   const s=forestState;
-  if(!forestWall(s.x+dx,s.z,s.stage))s.x+=dx;
-  if(!forestWall(s.x,s.z+dz,s.stage))s.z+=dz;
+  const collisionStage=forestReview?2:s.stage;
+  if(!forestWall(s.x+dx,s.z,collisionStage))s.x+=dx;
+  if(!forestWall(s.x,s.z+dz,collisionStage))s.z+=dz;
 }
 function forestAim(x,z,degrees){
   const s=forestState;
@@ -1606,7 +1631,7 @@ function forestAim(x,z,degrees){
   return Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<degrees*Math.PI/180;
 }
 function talkForest(){
-  if(forestState.stage!==0||forestDistance(forestSites.keeper)>2.75)return;
+  if(forestReview||forestState.stage!==0||forestDistance(forestSites.keeper)>2.75)return;
   forestState.stage=1;
   saveForest();
   forestMessage('“Kindle the bridge ward. If the wolf charges, raise Hushward.”',5);
@@ -1614,7 +1639,7 @@ function talkForest(){
 }
 function forestCast(kind){
   const s=forestState;
-  if(!forestActive || s.stage===0 || s.stage===3||s.cooldown>0)return;
+  if(!forestActive || forestReview || s.stage===0 || s.stage===3||s.cooldown>0)return;
   s.cooldown=.4;
   s.effect={kind,timer:.24};
   if(kind==='Hushward'){
@@ -1681,9 +1706,11 @@ function tickWolf(dt){
 function updateForestUI(){
   const s=forestState;
   const objectives=['Talk to the keeper','Restore the bridge ward','Recover the stolen flame','Trail cleared'];
-  if(forestButtons.objective.textContent!==objectives[s.stage])forestButtons.objective.textContent=objectives[s.stage];
-  forestButtons.light.disabled=s.stage===0||s.stage===3;
-  forestButtons.ward.disabled=s.stage!==2;
+  const objective=forestReview ? reviewViews[forestReview][4] : objectives[s.stage];
+  if(forestButtons.objective.textContent!==objective)forestButtons.objective.textContent=objective;
+  forestButtons.light.disabled=!!forestReview||s.stage===0||s.stage===3;
+  forestButtons.ward.disabled=!!forestReview||s.stage!==2;
+  document.querySelector('#forest-camera').hidden=!!forestReview;
   forestButtons.act.hidden=s.stage!==0||forestDistance(forestSites.keeper)>2.75;
   forestButtons.health.hidden=s.stage!==2 || s.z>-4;
   forestButtons.player.max=s.charm?6:5;
@@ -1691,7 +1718,7 @@ function updateForestUI(){
   forestButtons.foe.value=s.wolfHp;
   forestButtons.ending.hidden=s.stage!==3;
   const mark=s.stage===0?forestSites.keeper:s.stage===1?forestSites.ward:[s.wolfX,s.wolfZ];
-  forestButtons.marker.hidden=s.stage===3||!forestAim(...mark,20);
+  forestButtons.marker.hidden=!!forestReview||s.stage===3||!forestAim(...mark,20);
   forestButtons.marker.textContent=s.stage===0?'Keeper':s.stage===1?'Bridge ward':s.z>-4?'Clearing':'Briar Wolf';
   forest.classList.toggle('ward-raised',s.shield>0);
 }
@@ -1763,7 +1790,17 @@ document.addEventListener('keydown',event=>{
 document.addEventListener('keyup',event=>forestInput.keys.delete(event.code));
 window.addEventListener('blur',clearForestInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearForestInput();});
-document.querySelector('#open-forest').addEventListener('click',openForest);
+document.querySelector('#overhaul-review').addEventListener('click',event=>{
+  const choice=event.target.closest('button[data-review]')?.dataset.review;
+  if(!choice||forestLoading||forestActive)return;
+  forestReview=choice;
+  if(!openForest())forestReview=null;
+});
+document.querySelector('#open-forest').addEventListener('click',()=>{
+  if(forestLoading)return;
+  forestReview=null;
+  openForest();
+});
 document.querySelector('#forest-exit').addEventListener('click',closeForest);
 forestButtons.act.addEventListener('click',talkForest);
 forestButtons.light.addEventListener('click',()=>forestCast('Kindle'));
