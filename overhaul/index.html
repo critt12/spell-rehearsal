@@ -1,0 +1,1798 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6VYosSniUSnA4Z3RXsp2IyUfR9BgD8LSPxPSZFAh9rc='; style-src 'sha256-9DbGUD9GSb+1S3vfnZV0muHrTQAZrmoR8pNvjJWMlU4='; media-src 'self' blob:; connect-src 'self'; img-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Wanderfull · Lantern Trail</title>
+<style>
+:root { color-scheme: dark; font: 17px system-ui; background: #121614; color: #f3eee2; }
+main { max-width: 38rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+h1 { font: normal clamp(2.4rem, 8vw, 4rem) Georgia; margin: .3em 0; }
+p { line-height: 1.5; }
+button, select { font: inherit; padding: .6rem; border-radius: .5rem; }
+button { background: #dfc389; color: #171a16; border: 0; cursor: pointer; }
+svg { display: block; width: 100%; max-height: 46vh; margin: 1rem 0; background: #1d2420;
+  border: 1px solid #56685a; border-radius: 1rem; touch-action: none; }
+.guide { stroke: #96aa97; stroke-width: 3; stroke-dasharray: 5 8; fill: none; }
+.trace { stroke: #f1cb7f; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+output { display: block; min-height: 3em; color: #f1cb7f; margin-top: 1rem; }
+summary { cursor: pointer; }
+#live-mode { border-top: 1px solid #56685a; margin: 1.4rem 0; }
+#live-controls { display: flex; flex-wrap: wrap; gap: .55rem; }
+button:disabled { opacity: .55; cursor: default; }
+.privacy { color: #c8d2c6; font-size: .91rem; }
+#live-frame { position: relative; }
+#live-video { margin: .75rem 0; cursor: default; }
+#live-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+video { display: block; width: 100%; margin: .75rem 0; cursor: crosshair; }
+#camera-controls { display: flex; gap: .5rem; flex-wrap: wrap; }
+input { display: block; margin: .75rem 0; max-width: 100%; }
+[hidden] { display: none !important; }
+.quest { border: 1px solid #536451; border-radius: 1.15rem; padding: clamp(1rem, 4vw, 1.5rem); margin: 1.2rem 0; background: #18211d; }
+.quest h2 { margin: 0; font: 2rem Georgia; }
+main { max-width: 55rem; }
+.quest-scene { overflow: hidden; border: 1px solid #617768; border-radius: .85rem; margin: .8rem 0;
+  background: #182422; box-shadow: inset 0 0 1.5rem #0e1715; }
+#first-person { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+#world-navigation { display: flex; flex-wrap: wrap; gap: .45rem; margin: .65rem 0; }
+#world-navigation button { flex: 1 0 5rem; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+#world-navigation button:active { background: #fff2cb; }
+#world-hint { margin: .45rem 0; color: #d0dbc9; }
+#world-hint:empty { display: none; }
+#quest-status { min-height: 0; margin: .65rem 0; }
+#chapter-progress { margin: 0 0 .4rem; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .45rem .85rem; color: #bac5b9; font-size: .83rem; }
+#chapter-progress [aria-current] { color: #ffe1a2; text-decoration: underline; text-underline-offset: .25em; }
+.combat-hud { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .7rem; }
+.combat-hud label { display: grid; gap: .3rem; font-size: .85rem; }
+.combat-hud progress { width: 100%; accent-color: #dfc389; }
+#battle-intent { color: #ffe2a4; margin: .65rem 0; }
+#battle-spells { display: flex; flex-wrap: wrap; gap: .45rem; margin: .65rem 0; }
+#battle-spells [aria-pressed="false"] { color: #f3eee2; background: #26362e; border: 1px solid #899687; }
+#live-frame::after { content: ''; position: absolute; inset: 12%; border: 1px dashed #f1cb7f;
+  border-radius: .65rem; pointer-events: none; }
+#cinematic { width: min(36rem, calc(100% - 2rem)); max-height: 90vh; box-sizing: border-box;
+  border: 1px solid #7c8c78; border-radius: 1rem; padding: 1rem; color: #f3eee2; background: #151e19; }
+#cinematic::backdrop { background: #080b09df; }
+#cinematic h2 { margin: .2rem 0; font: 1.8rem Georgia; }
+#cinematic-video { background: #0b100e; border-radius: .6rem; aspect-ratio: 16 / 9; object-fit: contain; cursor: default; }
+#cinematic-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+body.playing-forest { overflow: hidden; }
+#forest-game { position: fixed; z-index: 5; inset: 0; overflow: hidden; isolation: isolate; background: #0a1819; color: #fff3d5; }
+#forest-horizon { position: absolute; width: 113%; height: 85%; inset: -10% auto auto -6.5%; object-fit: cover;
+  object-position: center 44%; opacity: .9; pointer-events: none; }
+#forest-asset-status { color: #c9d8c0; font-size: .73rem; }
+#overhaul-status:empty { display: none; }
+#forest-view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.forest-top, .forest-bottom { position: absolute; inset-inline: 0; display: flex; justify-content: space-between; gap: .65rem; padding: .8rem max(1rem,env(safe-area-inset-right)) .8rem max(1rem,env(safe-area-inset-left)); pointer-events: none; }
+.forest-top { top: 0; padding-top: max(.8rem,env(safe-area-inset-top)); background: linear-gradient(#05100ddf, transparent); }
+.forest-bottom { bottom: 0; align-items: end; padding-bottom: max(.8rem,env(safe-area-inset-bottom)); background: linear-gradient(transparent,#071210bd); }
+.forest-top h2, #forest-ending h2 { font: 1.6rem Georgia,serif; margin: 0; }
+.forest-top p { margin: .22rem 0; font-size: .94rem; }
+.forest-tools, .forest-spells { display: flex; align-items: center; gap: .45rem; }
+.forest-tools button, .forest-bottom button, #forest-stick { pointer-events: auto; touch-action: none; }
+.forest-spells button, #forest-act { min-height: 48px; }
+#forest-stick { display: grid; place-items: center; width: clamp(66px,13vw,109px); aspect-ratio: 1; border: 1px solid #c9d4ad96; border-radius: 50%; background: #132320aa; color: #f6edd0; font-size: .84rem; }
+#forest-stick.active { background: #395342b5; }
+#forest-aim { position: absolute; width: 8px; height: 8px; border: 1px solid #f2e9cfbd; border-radius: 50%; top: 50%; left: 50%; translate: -50% -50%; pointer-events: none; }
+#forest-marker { position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none; padding: .2rem .43rem; border: 1px solid #d8ac65; border-radius: .35rem; color: #ffe7a7; background: #12211fdb; font-size: .78rem; white-space: nowrap; }
+.forest-message { position: absolute; left: 50%; bottom: clamp(5.2rem,17vh,8rem); width: min(78vw,31rem); translate: -50% 0; text-align: center; padding: .5rem .7rem; border-radius: .55rem; background: #101a17e8; pointer-events: none; font-size: .95rem; }
+.forest-center { display: grid; justify-items: center; }
+#forest-health { display: flex; gap: .55rem; text-align: center; font-size: .75rem; }
+#forest-health label { width: clamp(4rem,12vw,8rem); }
+#forest-health progress { width: 100%; accent-color: #eab56d; }
+#forest-camera-panel, #forest-ending { position: absolute; z-index: 2; top: 4.5rem; right: 1rem; width: min(21rem, calc(100vw - 2rem)); max-height: 55vh; overflow: auto; background: #12211fed; border: 1px solid #7e9780; border-radius: .8rem; padding: .65rem; box-sizing: border-box; }
+#forest-camera-panel #live-mode { border: 0; margin: .3rem 0; }
+#forest-camera-panel #live-mode h2, #forest-camera-panel #live-mode > p:not(.privacy) { display: none; }
+#forest-camera-panel #live-mode p, #forest-camera-panel #live-status { font-size: .8rem; margin: .45rem 0; min-height: 0; }
+#forest-camera-panel #live-frame { max-width: 12rem; }
+#forest-ending { inset: 50% auto auto 50%; translate: -50% -50%; text-align: center; padding: 1rem; }
+@media (orientation: portrait) { .forest-tools, .forest-spells { flex-direction: column; align-items: stretch; } .forest-message { bottom: 8rem; } }
+
+#forest-game::after { content: ''; pointer-events: none; position: absolute; inset: 0; box-shadow: inset 0 0 3rem #08141070; }
+#forest-game.ward-raised::after { box-shadow: inset 0 0 2rem .35rem #87d8cbab; }
+#forest-wand { position: absolute; bottom: -9%; right: 23%; height: 39%; width: clamp(7px,1.1vw,13px); z-index: 0;
+  border-radius: 70% 70% 18% 18%; transform: rotate(-33deg); transform-origin: bottom;
+  background: linear-gradient(90deg,#251b14,#a87c52 58%,#453121); box-shadow: 1px 2px 4px #1118; pointer-events:none; }
+</style>
+<main>
+<h1>Wanderfull</h1>
+<section class="quest" id="quest" aria-labelledby="quest-title">
+<ol id="chapter-progress" aria-label="Campaign route">
+<li>Lantern Trail</li><li>Glass Mire</li><li>Hollow Crown</li>
+</ol>
+<h2 id="quest-title">The Lost Lantern</h2>
+<div class="quest-scene" id="legacy-scene" hidden>
+<canvas id="first-person" width="576" height="324" role="img" aria-label="First-person view of the campaign world"></canvas>
+</div>
+<p id="world-hint"></p>
+<nav id="world-navigation" aria-label="Explore the world" hidden>
+<button type="button" data-move="left">Turn left</button>
+<button type="button" data-move="forward">Walk</button>
+<button type="button" data-move="backward">Back up</button>
+<button type="button" data-move="right">Turn right</button>
+</nav>
+<div id="combat-hud" class="combat-hud" hidden>
+<label><span id="player-health">Your health</span><progress id="player-meter" max="10" value="10"></progress></label>
+<label><span id="beast-health">Beast health</span><progress id="beast-meter" max="6" value="6"></progress></label>
+</div>
+<p id="battle-intent" hidden></p>
+<output id="quest-status" role="status">The Hollow Crown swallowed the road lights. Carry the last lantern into the forest and bring the lights home.</output>
+<div id="battle-spells" hidden>
+<button type="button" data-spell="Lumos" aria-pressed="true">Kindle · Light strike</button>
+<button type="button" data-spell="Nox" aria-pressed="false">Hushward · Ward and counter</button>
+</div>
+<button id="quest-start" type="button">Begin journey</button><p id="overhaul-status" role="status"></p>
+<button id="open-forest" type="button" hidden>Enter 3D Lantern Trail</button>
+</section>
+<p>Draw the spell in one stroke from the gold dot, or use live camera casting below.</p>
+<label for="spell">Practice spell</label>
+<select id="spell"><option value="Lumos">Kindle</option><option value="Nox">Hushward</option></select>
+<svg id="pad" viewBox="0 0 360 280" aria-label="Touch drawing area for the selected practice spell">
+  <polyline class="guide" id="guide"></polyline>
+  <circle id="start" r="6" fill="#f1cb7f"></circle>
+  <polyline class="trace" id="trace"></polyline>
+</svg>
+<button id="clear" type="button">Clear</button>
+<output id="result" aria-live="polite">Practice runs on screen. The wand trigger is unavailable.</output>
+<section id="live-mode" aria-labelledby="live-heading">
+<h2 id="live-heading">Live camera casting</h2>
+<p>Set the iPad on a steady surface. Aim the rear camera at a plain wall. Keep faces and bodies out of frame. Cast inside the guide with just your hand or wand.</p>
+<div id="live-controls">
+<button id="live-start" type="button">Enable camera</button>
+<button id="live-cast" type="button" disabled>Ready to cast</button>
+<button id="live-stop" type="button" disabled>Stop camera</button>
+</div>
+<p class="privacy">Camera only. Frames are processed on this iPad and discarded. The camera turns off when you leave this page or after 60 seconds.</p>
+<div id="live-frame" hidden>
+<video id="live-video" playsinline muted aria-label="Live rear-camera preview"></video>
+<canvas id="live-trail" aria-hidden="true"></canvas>
+</div>
+<output id="live-status" role="status">Camera off.</output>
+</section>
+<details>
+<summary>Use the iPad camera</summary>
+<p>Prop up the iPad and record one short spell against a plain background. Pause at the beginning of the gesture. Tap the wand tip, advance the clip, and repeat until you have traced the full gesture. This checks whether the stock tip is visible enough for tracking.</p>
+<label for="clip">Record a clip or choose a video</label>
+<input id="clip" type="file" accept="video/*" capture="environment">
+<div id="camera-review" hidden>
+<video id="video" playsinline muted aria-label="Recorded spell. Tap the visible wand tip while paused."></video>
+<div id="camera-controls">
+<button id="back" type="button">Back 0.1 s</button>
+<button id="forward" type="button">Forward 0.1 s</button>
+<button id="undo" type="button">Undo point</button>
+<button id="match" type="button">Check gesture</button>
+</div>
+<label for="position">Clip position</label>
+<input id="position" type="range" min="0" max="1" step="0.01" value="0">
+</div>
+<output id="camera-result" aria-live="polite">Video stays on this device.</output>
+</details>
+<details>
+<summary>Test a recorded tracker path</summary>
+<label for="file">Choose a JSON file containing one stroke as an array of [x, y] points in order.</label>
+<input id="file" type="file" accept=".json,application/json">
+</details>
+<dialog id="cinematic" aria-labelledby="cinematic-title" aria-describedby="cinematic-caption">
+<h2 id="cinematic-title"></h2>
+<video id="cinematic-video" preload="none" playsinline muted aria-hidden="true"></video>
+<p id="cinematic-caption"></p>
+<p id="cinematic-status" role="status" hidden></p>
+<div id="cinematic-actions">
+<button id="cinematic-skip" type="button" autofocus>Skip scene</button>
+<button id="cinematic-play" type="button" hidden>Play scene</button>
+</div>
+</dialog>
+<section id="forest-game" hidden aria-label="Lantern Trail game">
+<img id="forest-horizon" src="./assets/valley-horizon.webp" alt="" aria-hidden="true">
+<canvas id="forest-view" aria-label="First-person forest"></canvas>
+<header class="forest-top"><div><h2>Lantern Trail</h2><p id="forest-objective"></p><p id="forest-asset-status"></p></div>
+<div class="forest-tools"><button id="forest-camera" type="button">Camera</button><button id="forest-exit" type="button">Pause &amp; exit</button></div></header>
+<div id="forest-wand" aria-hidden="true"></div>
+<div id="forest-aim" aria-hidden="true"></div>
+<div id="forest-marker" hidden></div>
+<div class="forest-message" id="forest-message" role="status"></div>
+<div class="forest-bottom">
+<div id="forest-stick" aria-label="Drag to walk" role="group"><span>Move</span></div>
+<div class="forest-center">
+<div id="forest-health" hidden><label>Your health <progress id="forest-player" value="5" max="5"></progress></label>
+<label>Briar Wolf <progress id="forest-foe" value="6" max="6"></progress></label></div>
+<button id="forest-act" type="button" hidden>Talk</button>
+</div>
+<div class="forest-spells"><button id="forest-ward" type="button" disabled>Hushward</button><button id="forest-light" type="button" disabled>Kindle</button></div>
+</div>
+<aside id="forest-camera-panel" hidden><button id="forest-close-camera" type="button">Close camera controls</button>
+<label for="forest-camera-spell">Camera spell</label> <select id="forest-camera-spell"><option value="Lumos">Kindle</option><option value="Nox">Hushward</option></select></aside>
+<div id="forest-ending" hidden><h2>The path is open</h2><p>The Briar Wolf retreats and its stolen flame returns to the lantern. The keeper has marked the way to Glass Mire.</p><button id="forest-onward" type="button">Continue journey</button></div>
+</section>
+</main>
+<script>
+'use strict';
+const samples = 48;
+const templates = {
+  Lumos: Array.from({length: 49}, (_, i) => {
+    const angle = 2 * Math.PI * i / 48 - Math.PI / 2;
+    return [180 + 84 * Math.cos(angle), 140 + 84 * Math.sin(angle)];
+  }),
+  Nox: [[92, 214], [92, 65], [268, 214], [268, 65]]
+};
+
+function normalize(points) {
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) {
+    const [x, y] = points[i];
+    const [previousX, previousY] = points[i - 1];
+    lengths.push(lengths[i - 1] + Math.hypot(x - previousX, y - previousY));
+  }
+  const total = lengths.at(-1);
+  if (!Number.isFinite(total) || total === 0) return null;
+  const evenlySpaced = [points[0]];
+  let segment = 1;
+  for (let i = 1; i < samples - 1; i++) {
+    const distance = total * i / (samples - 1);
+    while (lengths[segment] < distance) segment++;
+    const ratio = (distance - lengths[segment - 1]) / (lengths[segment] - lengths[segment - 1]);
+    const previous = points[segment - 1];
+    evenlySpaced.push(previous.map((value, axis) => value + ratio * (points[segment][axis] - value)));
+  }
+  evenlySpaced.push(points.at(-1));
+  const axes = [0, 1].map(axis => evenlySpaced.map(point => point[axis]));
+  const scale = Math.max(...axes.map(axis => Math.max(...axis) - Math.min(...axis)));
+  const center = axes.map(axis => axis.reduce((sum, n) => sum + n, 0) / samples);
+  return evenlySpaced.map(point => point.map((n, axis) => (n - center[axis]) / scale));
+}
+
+const normalizedTemplates = Object.fromEntries(
+  Object.entries(templates).map(([name, points]) => [name, normalize(points)])
+);
+
+function recognize(points) {
+  if (!Array.isArray(points) || points.length < 4 || points.length > 12000 ||
+      !points.every(point => Array.isArray(point) && point.length === 2 &&
+        point.every(value => Number.isFinite(value) && Math.abs(value) <= 1e7))) return null;
+  const path = normalize(points);
+  if (!path) return null;
+  const scores = Object.entries(normalizedTemplates).map(([name, template]) => {
+    const score = path.reduce((sum, [x, y], i) =>
+      sum + Math.hypot(x - template[i][0], y - template[i][1]), 0) / samples;
+    return {name, score};
+  }).sort((a, b) => a.score - b.score);
+  const [best, second] = scores;
+  return best.score <= 0.16 && second.score - best.score >= 0.06 ? best.name : null;
+}
+
+const pad = document.querySelector('#pad');
+const spell = document.querySelector('#spell');
+const trace = document.querySelector('#trace');
+const guide = document.querySelector('#guide');
+const start = document.querySelector('#start');
+const result = document.querySelector('#result');
+let active = null;
+let points = [];
+const quest = document.querySelector('#quest');
+const questStatus = document.querySelector('#quest-status');
+const questStart = document.querySelector('#quest-start');
+const route = document.querySelectorAll('#chapter-progress li');
+const battleSpells = document.querySelector('#battle-spells');
+const campaignKey = 'lost-lantern-campaign-v1';
+const chapters = [
+  {name: 'Lantern Trail', area: 'trail', beast: 'Briar Wolf', health: 6, heavy: 3,
+    opening: 'The last lantern has gone dark. Cast Kindle to see what is blocking the trail.',
+    entry: 'A Briar Wolf steps out of the thorns. Defeat it to find the path to the mire.'},
+  {name: 'Glass Mire', area: 'mire', beast: 'Mire Golem', health: 8, heavy: 4,
+    entry: 'A stone guardian rises between the stepping stones. Its chest holds a stolen flame.'},
+  {name: 'Hollow Crown', area: 'crown', beast: 'Crown Stag', health: 11, heavy: 5,
+    entry: 'The Crown Stag guards the last flame beneath the hollow tree. Read its attacks and break its hold.'}
+];
+let campaign = loadCampaign();
+
+
+function loadCampaign() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(campaignKey));
+    const chapter = chapters[saved?.chapter];
+    if (Number.isInteger(saved?.chapter) && chapter && Number.isInteger(saved.hp) &&
+        saved.hp >= 0 && saved.hp <= 10 && Number.isInteger(saved.enemy) &&
+        saved.enemy >= 0 && saved.enemy <= chapter.health && Number.isInteger(saved.turn) &&
+        saved.turn >= 0 && saved.turn <= 100 &&
+        ['fight','lantern','approach','won','lost','complete'].includes(saved.phase) &&
+        (saved.phase !== 'fight' || (saved.hp > 0 && saved.enemy > 0)) &&
+        (saved.phase !== 'complete' || saved.chapter === chapters.length - 1)) return saved;
+  } catch {
+    // Safari may disable local storage. The campaign still plays for this session.
+  }
+  return null;
+}
+
+function enterChapter(index, showIntro = false) {
+  const chapter = chapters[index];
+  campaign = {chapter: index, phase: index === 0 ? 'lantern' : 'approach',
+    hp: 10, enemy: chapter.health, turn: 0};
+  selectSpell('Lumos');
+  resetWorld();
+  renderCampaign(chapter.opening ?? 'Follow the amber light to find ' + chapter.beast + '.');
+  if (showIntro) playCutscene(chapter.area);
+}
+
+function selectSpell(name) {
+  spell.value = name;
+  showGuide();
+  for (const button of battleSpells.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', button.dataset.spell === name);
+  }
+}
+
+function enemyCharges(turn) {
+  return turn % 3 === 1;
+}
+
+function renderCampaign(message) {
+  if (!campaign) return;
+  const chapter = chapters[campaign.chapter];
+  document.querySelector('#legacy-scene').hidden=false;
+  const fighting = campaign.phase === 'fight';
+  const displayBattle = fighting || campaign.phase === 'lost';
+  quest.dataset.area = chapter.area;
+  document.querySelector('#quest-title').textContent = chapter.name;
+  route.forEach((item, index) => {
+    if (index === campaign.chapter) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  });
+  document.querySelector('#combat-hud').hidden = !displayBattle;
+  battleSpells.hidden = !fighting;
+  const intent = document.querySelector('#battle-intent');
+  intent.hidden = !fighting;
+  intent.textContent = enemyCharges(campaign.turn) ?
+    chapter.beast + ' is winding up a heavy attack. Cast Hushward to block and counter.' :
+    chapter.beast + ' is exposed. Cast Kindle to strike.';
+  document.querySelector('#player-meter').value = campaign.hp;
+  document.querySelector('#player-health').textContent = 'Your health ' + campaign.hp + '/10';
+  const enemy = document.querySelector('#beast-meter');
+  enemy.max = chapter.health;
+  enemy.value = campaign.enemy;
+  document.querySelector('#beast-health').textContent = chapter.beast + ' ' + campaign.enemy + '/' + chapter.health;
+  spell.disabled = fighting || ['lantern','approach'].includes(campaign.phase);
+  questStart.hidden = spell.disabled;
+  questStart.textContent = {won: 'Travel onward', lost: 'Retry chapter',
+    complete: 'Play campaign again'}[campaign.phase] ?? 'Continue';
+  questStatus.textContent = message;
+  document.querySelector("#open-forest").hidden = campaign.chapter !== 0 || campaign.phase === "won";
+  updateWorldControls();
+  try { localStorage.setItem(campaignKey, JSON.stringify(campaign)); } catch {}
+}
+
+function showBattleEffect(name) {
+  worldEffect = {kind: name, start: performance.now()};
+  requestWorldFrame();
+}
+
+questStart.addEventListener('click', () => {
+  if (!campaign && openForest()) return;
+  cancelCast();
+  if (liveStream) liveStatus.textContent = 'Camera on. Tap Ready to cast for your next spell.';
+  const index = campaign?.phase === 'won' ? campaign.chapter + 1 :
+    campaign?.phase === 'lost' ? campaign.chapter : 0;
+  enterChapter(index, campaign?.phase !== 'lost');
+});
+
+battleSpells.addEventListener('click', event => {
+  const button = event.target.closest('button[data-spell]');
+  if (!button) return;
+  if (liveCast.disabled && liveStream) {
+    cancelCast();
+    liveStatus.textContent = 'Spell changed. Tap Ready to cast.';
+  }
+  selectSpell(button.dataset.spell);
+});
+
+function advanceQuest(match) {
+  if (!campaign) return;
+  const chapter = chapters[campaign.chapter];
+  if (campaign.phase === 'lantern' && match === 'Lumos') {
+    campaign.phase = 'approach';
+    renderCampaign('The lantern burns again. Follow the amber light to find the Briar Wolf.');
+    return questStatus.textContent;
+  }
+  if (campaign.phase === 'approach') return 'Keep exploring. Walk toward the amber light to engage the beast.';
+  if (campaign.phase !== 'fight') return;
+  const heavy = enemyCharges(campaign.turn);
+  const ward = match === 'Nox';
+  const damage = ward ? (heavy ? 2 : 0) : 3;
+  campaign.enemy = Math.max(0, campaign.enemy - damage);
+  showBattleEffect(ward ? 'ward' : 'impact');
+  if (!campaign.enemy) {
+    campaign.phase = campaign.chapter === chapters.length - 1 ? 'complete' : 'won';
+    renderCampaign(campaign.phase === 'complete' ?
+      'The Crown Stag lowers its antlers. The last flame travels home, and the road lights shine again.' :
+      chapter.beast + ' retreats. You recovered a stolen flame. The path ahead is open.');
+    if (campaign.phase === 'complete') playCutscene('home');
+    return questStatus.textContent;
+  }
+  const retaliation = ward ? 0 : (heavy ? chapter.heavy : 1);
+  campaign.hp = Math.max(0, campaign.hp - retaliation);
+  campaign.turn++;
+  if (!campaign.hp) campaign.phase = 'lost';
+  renderCampaign(campaign.phase === 'lost' ? 'Your lantern goes dim. Retry from the start of this chapter.' :
+    ward ? (heavy ? 'Ward blocks the charge and counters for 2.' : 'Ward absorbs the attack. The beast holds its ground.') :
+    'Light strike deals 3. The beast strikes back for ' + retaliation + '.');
+  if (campaign.phase === 'fight') selectSpell(enemyCharges(campaign.turn) ? 'Nox' : 'Lumos');
+  return questStatus.textContent;
+}
+
+function showGuide() {
+  const shape = templates[spell.value];
+  guide.setAttribute('points', shape.join(' '));
+  start.setAttribute('cx', shape[0][0]);
+  start.setAttribute('cy', shape[0][1]);
+  trace.removeAttribute('points');
+  result.textContent = spell.value === 'Lumos' ? 'Trace the circle clockwise.' : 'Start at the bottom left and trace up, down, then up.';
+}
+
+function report(path, advancesAdventure = false) {
+  const match = recognize(path);
+  const selected = spell.value;
+  const outcome = match && advancesAdventure ? advanceQuest(match) : null;
+  result.textContent = outcome || (match ? 'Recognized ' + match + (match === selected ?
+    ' in practice.' : '. Select that guide or try the current gesture again.') :
+    'No spell recognized. Follow the guide from the gold dot.');
+}
+
+function pointAt(event) {
+  const location = new DOMPoint(event.clientX, event.clientY)
+    .matrixTransform(pad.getScreenCTM().inverse());
+  return [location.x, location.y];
+}
+
+pad.addEventListener('pointerdown', event => {
+  if (active !== null || event.button !== 0) return;
+  active = event.pointerId;
+  pad.setPointerCapture(active);
+  points = [pointAt(event)];
+  trace.removeAttribute('points');
+  result.textContent = 'Tracing…';
+});
+pad.addEventListener('pointermove', event => {
+  if (event.pointerId !== active || points.length >= 12000) return;
+  points.push(pointAt(event));
+  trace.setAttribute('points', points.join(' '));
+});
+pad.addEventListener('pointerup', event => {
+  if (event.pointerId !== active) return;
+  active = null;
+  points.push(pointAt(event));
+  const span = Math.max(...[0, 1].map(axis => {
+    const coordinates = points.map(point => point[axis]);
+    return Math.max(...coordinates) - Math.min(...coordinates);
+  }));
+  if (span < 35) {
+    result.textContent = 'Draw a larger stroke.';
+    return;
+  }
+  report(points, true);
+});
+pad.addEventListener('lostpointercapture', () => {
+  if (active !== null) {
+    active = null;
+    showGuide();
+  }
+});
+spell.addEventListener('change', showGuide);
+document.querySelector('#clear').addEventListener('click', showGuide);
+document.querySelector('#file').addEventListener('change', async event => {
+  const file = event.currentTarget.files[0];
+  event.currentTarget.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 512000) throw new Error('Path file too large');
+    const path = JSON.parse(await file.text());
+    trace.removeAttribute('points');
+    report(path);
+  } catch {
+    result.textContent = 'Choose a valid tracker path JSON file under 500 KB.';
+  }
+});
+const clip = document.querySelector('#clip');
+const video = document.querySelector('#video');
+const review = document.querySelector('#camera-review');
+const position = document.querySelector('#position');
+const cameraResult = document.querySelector('#camera-result');
+let videoUrl = null;
+let cameraPoints = [];
+
+clip.addEventListener('change', () => {
+  const file = clip.files[0];
+  if (!file) return;
+  review.hidden = true;
+  cameraPoints = [];
+  if (videoUrl) URL.revokeObjectURL(videoUrl);
+  videoUrl = URL.createObjectURL(file);
+  video.src = videoUrl;
+  cameraResult.textContent = 'Opening clip…';
+  clip.value = '';
+});
+video.addEventListener('loadedmetadata', () => {
+  if (!Number.isFinite(video.duration) || video.duration <= 0) {
+    cameraResult.textContent = 'Choose a short recorded video with a known duration.';
+    return;
+  }
+  position.max = video.duration;
+  position.value = 0;
+  review.hidden = false;
+  cameraResult.textContent = 'Move to the start of the gesture and tap the wand tip.';
+});
+video.addEventListener('error', () => {
+  review.hidden = true;
+  cameraResult.textContent = 'Safari could not open that video. Try a short clip recorded on the iPad.';
+});
+video.addEventListener('seeked', () => { position.value = video.currentTime; });
+function seek(time) {
+  video.currentTime = Math.max(0, Math.min(time, video.duration));
+}
+position.addEventListener('input', () => seek(Number(position.value)));
+document.querySelector('#back').addEventListener('click', () => seek(video.currentTime - 0.1));
+document.querySelector('#forward').addEventListener('click', () => seek(video.currentTime + 0.1));
+document.querySelector('#undo').addEventListener('click', () => {
+  cameraPoints.pop();
+  cameraResult.textContent = cameraPoints.length + ' points marked.';
+});
+video.addEventListener('click', event => {
+  if (video.seeking || !video.videoWidth || cameraPoints.length >= 200) return;
+  const last = cameraPoints.at(-1);
+  if (last && video.currentTime <= last.time + 0.001) {
+    cameraResult.textContent = 'Advance the video before marking another point, or undo the last mark.';
+    return;
+  }
+  const bounds = video.getBoundingClientRect();
+  const point = [(event.clientX - bounds.left) / bounds.width * video.videoWidth,
+    (event.clientY - bounds.top) / bounds.height * video.videoHeight];
+  cameraPoints.push({point, time: video.currentTime});
+  cameraResult.textContent = cameraPoints.length + ' points marked. Advance and mark the tip again.';
+});
+document.querySelector('#match').addEventListener('click', () => {
+  if (cameraPoints.length < 4) {
+    cameraResult.textContent = 'Mark at least four points across the gesture.';
+    return;
+  }
+  const match = recognize(cameraPoints.map(sample => sample.point));
+  cameraResult.textContent = match ? 'Recognized ' + match + ' from the marked camera path.' :
+    'No spell recognized. Try marking more points across the full gesture.';
+});
+const liveStart = document.querySelector('#live-start');
+const liveStop = document.querySelector('#live-stop');
+const liveCast = document.querySelector('#live-cast');
+const liveVideo = document.querySelector('#live-video');
+const liveFrame = document.querySelector('#live-frame');
+const liveStatus = document.querySelector('#live-status');
+const trail = document.querySelector('#live-trail');
+const trailContext = trail.getContext('2d');
+const pixels = document.createElement('canvas');
+const pixelContext = pixels.getContext('2d', {willReadFrequently: true});
+let liveStream = null;
+let cameraRequest = 0;
+let cameraTimer;
+let captureTimer;
+let baseline = null;
+let motion = [];
+let castAt = 0;
+let castName = '';
+let firstMotionAt = 0;
+let lastMotionAt = 0;
+let previousCursor = null;
+
+function motionCenter(reference, current, width, height) {
+  const marginX = Math.max(2, Math.floor(width * 0.12));
+  const marginY = Math.max(2, Math.floor(height * 0.12));
+  let xSum = 0;
+  let ySum = 0;
+  let changed = 0;
+  for (let y = marginY; y < height - marginY; y++) {
+    for (let x = marginX; x < width - marginX; x++) {
+      const offset = (y * width + x) * 4;
+      const diff = Math.abs(reference[offset] - current[offset]) +
+        Math.abs(reference[offset + 1] - current[offset + 1]) +
+        Math.abs(reference[offset + 2] - current[offset + 2]);
+      if (diff < 100) continue;
+      changed++;
+      xSum += x;
+      ySum += y;
+    }
+  }
+  if (changed < 10 || changed > width * height * 0.24) return null;
+  return [xSum / changed, ySum / changed];
+}
+
+function stopCamera(message = 'Camera off.') {
+  cameraRequest++;
+  clearTimeout(cameraTimer);
+  cancelCast();
+  liveStream?.getTracks().forEach(track => track.stop());
+  liveStream = null;
+  liveVideo.srcObject = null;
+  liveFrame.hidden = true;
+  traceContextClear();
+  liveStart.disabled = false;
+  liveStop.disabled = true;
+  liveCast.disabled = true;
+  liveStatus.textContent = message;
+}
+
+function traceContextClear() {
+  trailContext.clearRect(0, 0, trail.width, trail.height);
+  pixelContext.clearRect(0, 0, pixels.width, pixels.height);
+}
+
+liveStart.addEventListener('click', async () => {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    liveStatus.textContent = 'Open the HTTPS page directly in Safari for live camera access.';
+    return;
+  }
+  const request = ++cameraRequest;
+  liveStart.disabled = true;
+  liveStop.disabled = false;
+  liveStatus.textContent = 'Waiting for camera permission…';
+  cameraTimer = setTimeout(() => stopCamera('Camera request timed out.'), 60000);
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {facingMode: {ideal: 'environment'}, width: {ideal: 640}, frameRate: {ideal: 24}}
+    });
+    if (request !== cameraRequest || document.hidden) {
+      stream.getTracks().forEach(track => track.stop());
+      if (request === cameraRequest) stopCamera();
+      return;
+    }
+    liveStream = stream;
+    for (const track of stream.getTracks()) {
+      track.addEventListener('ended', () => {
+        if (request === cameraRequest) stopCamera('Camera disconnected.');
+      });
+    }
+    liveVideo.srcObject = stream;
+    liveFrame.hidden = false;
+    await liveVideo.play();
+    if (request !== cameraRequest) return;
+    if (!liveVideo.videoWidth || !liveVideo.videoHeight) {
+      stopCamera('The camera did not provide an image. Try enabling it again.');
+      return;
+    }
+    pixels.width = trail.width = 144;
+    pixels.height = trail.height = Math.max(1,
+      Math.round(144 * liveVideo.videoHeight / liveVideo.videoWidth));
+    clearTimeout(cameraTimer);
+    cameraTimer = setTimeout(() => stopCamera('Camera off after 60 seconds.'), 60000);
+    liveCast.disabled = false;
+    liveStatus.textContent = 'Camera on. Clear the frame, select a practice spell, then tap Ready to cast.';
+  } catch (error) {
+    if (request !== cameraRequest) return;
+    stopCamera(error.name === 'NotAllowedError' ?
+      'Camera permission was not granted. Check Safari permissions or use finger tracing.' :
+      'Camera could not start. Try again or use finger tracing.');
+  }
+});
+
+liveStop.addEventListener('click', () => stopCamera());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !liveStop.disabled) stopCamera();
+});
+window.addEventListener('pagehide', () => stopCamera());
+
+function cancelCast() {
+  clearInterval(captureTimer);
+  baseline = null;
+  motion = [];
+  firstMotionAt = 0;
+  lastMotionAt = 0;
+  previousCursor = null;
+  pixelContext.clearRect(0, 0, pixels.width, pixels.height);
+  liveCast.disabled = !liveStream;
+}
+
+liveCast.addEventListener('click', () => {
+  if (!liveStream) return;
+  cancelCast();
+  liveCast.disabled = true;
+  castName = forestActive ? cameraSpell.value : spell.value;
+  castAt = performance.now() + 1600;
+  traceContextClear();
+  liveStatus.textContent = 'Clear the frame. Get ready to cast.';
+  captureTimer = setInterval(sampleMotion, 50);
+});
+
+function matchMotion() {
+  if (motion.length < 8) return null;
+  const xs = motion.map(point => point[0]);
+  const ys = motion.map(point => point[1]);
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  if (span < 14) return null;
+  if (castName === 'Lumos' && Math.hypot(motion[0][0] - motion.at(-1)[0],
+      motion[0][1] - motion.at(-1)[1]) > span * 0.3) return null;
+  return recognize(motion);
+}
+
+function finishCast(match) {
+  cancelCast();
+  if (match === castName) {
+    if (forestActive) {
+      forestCast(match === 'Lumos' ? 'Kindle' : 'Hushward');
+      liveStatus.textContent = (match === 'Lumos' ? 'Kindle' : 'Hushward') + ' gesture recognized.';
+      return;
+    }
+    const outcome = advanceQuest(match);
+    liveStatus.textContent = outcome || match + ' recognized. Ready for another cast.';
+    return;
+  }
+  liveStatus.textContent = 'No match. Try a larger, slower gesture inside the frame.';
+}
+
+function renderMotion() {
+  trailContext.clearRect(0, 0, trail.width, trail.height);
+  trailContext.strokeStyle = '#ffdf94';
+  trailContext.lineWidth = 2;
+  trailContext.beginPath();
+  trailContext.moveTo(...motion[0]);
+  for (const point of motion.slice(1)) trailContext.lineTo(...point);
+  trailContext.stroke();
+  if (!previousCursor) return;
+  trailContext.fillStyle = '#fff5cb';
+  trailContext.beginPath();
+  trailContext.arc(...previousCursor, 2.7, 0, Math.PI * 2);
+  trailContext.fill();
+}
+
+function sampleMotion() {
+  const now = performance.now();
+  const elapsed = now - castAt;
+  if (elapsed >= 4600 || (lastMotionAt && now - lastMotionAt > 750)) {
+    finishCast(matchMotion());
+    return;
+  }
+  if (elapsed < 0 || liveVideo.readyState < 2) return;
+  pixelContext.drawImage(liveVideo, 0, 0, pixels.width, pixels.height);
+  const frame = pixelContext.getImageData(0, 0, pixels.width, pixels.height).data;
+  if (!baseline) {
+    baseline = frame;
+    liveStatus.textContent = 'Cast ' + (castName === 'Lumos' ? 'Kindle' : 'Hushward') + ' now.';
+    return;
+  }
+  const point = motionCenter(baseline, frame, pixels.width, pixels.height);
+  if (!point) {
+    if (previousCursor && now - lastMotionAt > 250) {
+      previousCursor = null;
+      renderMotion();
+      liveStatus.textContent = 'Tracking lost. Bring your hand back into the frame.';
+    }
+    return;
+  }
+  if (!previousCursor) liveStatus.textContent = 'Tracking ' + (castName === 'Lumos' ? 'Kindle' : 'Hushward') + '…';
+  previousCursor = point;
+  const last = motion.at(-1);
+  if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < 1) return;
+  motion.push(point);
+  firstMotionAt ||= now;
+  lastMotionAt = now;
+  renderMotion();
+  if (now - firstMotionAt >= 350 && matchMotion() === castName) finishCast(castName);
+}
+const cutscenes = /* cutscene-metadata:start */ {"trail": {"title": "Lantern Trail", "caption": "The road lights go out. One lantern remains."}, "mire": {"title": "Glass Mire", "caption": "A stolen flame moves beneath the glassy water."}, "crown": {"title": "Hollow Crown", "caption": "The Crown Stag guards the last flame."}, "home": {"title": "The Road Home", "caption": "The flames return. The road lights shine again."}} /* cutscene-metadata:end */;
+const cinematic = document.querySelector('#cinematic');
+const cinematicVideo = document.querySelector('#cinematic-video');
+const cinematicStatus = document.querySelector('#cinematic-status');
+const cinematicSkip = document.querySelector('#cinematic-skip');
+const cinematicPlay = document.querySelector('#cinematic-play');
+let sceneRequest = 0;
+
+function playCutscene(id) {
+  const scene = cutscenes[id];
+  if (!scene || !cinematic.showModal || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  clearMovement();
+  if (!liveStop.disabled) stopCamera('Camera off during the scene. Enable it again to cast.');
+  if (cinematic.open) closeCutscene();
+  document.querySelector('#cinematic-title').textContent = scene.title;
+  document.querySelector('#cinematic-caption').textContent = scene.caption;
+  cinematicStatus.hidden = true;
+  cinematicPlay.hidden = true;
+  cinematicSkip.textContent = 'Skip scene';
+  cinematicVideo.hidden = false;
+  cinematicVideo.src = '../media/' + id + '.mp4';
+  cinematic.showModal();
+  playSceneVideo();
+}
+
+async function playSceneVideo() {
+  const request = ++sceneRequest;
+  try {
+    await cinematicVideo.play();
+    if (request === sceneRequest) cinematicPlay.hidden = true;
+  } catch {
+    if (request !== sceneRequest || !cinematic.open || cinematicVideo.error) return;
+    cinematicPlay.hidden = false;
+  }
+}
+
+function closeCutscene() {
+  sceneRequest++;
+  cinematicVideo.pause();
+  cinematicVideo.removeAttribute('src');
+  cinematicVideo.load();
+  if (cinematic.open) cinematic.close();
+}
+
+cinematicSkip.addEventListener('click', closeCutscene);
+cinematicPlay.addEventListener('click', playSceneVideo);
+cinematicVideo.addEventListener('ended', closeCutscene);
+cinematicVideo.addEventListener('error', () => {
+  if (!cinematic.open || !cinematicVideo.getAttribute('src')) return;
+  cinematicVideo.hidden = true;
+  cinematicPlay.hidden = true;
+  cinematicStatus.hidden = false;
+  cinematicStatus.textContent = 'Scene video unavailable.';
+  cinematicSkip.textContent = 'Continue';
+});
+cinematic.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeCutscene();
+});
+window.addEventListener('pagehide', closeCutscene);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && cinematic.open) {
+    sceneRequest++;
+    cinematicVideo.pause();
+    if (!cinematicVideo.error) cinematicPlay.hidden = false;
+  }
+});
+
+const worlds = [
+  {tiles: ['###########','#.........#','#..###....#','#..#......#','#..#..##..#','#..#......#','#..#...#..#','#......#..#','#.........#','###########'],
+    start: [1.65,7.55,-Math.PI/2], foe:[5.5,3.4], palette:[[20,31,43],[39,85,77],[28,42,30],[89,91,64]]},
+  {tiles: ['###########','#.........#','#.....#...#','#.###.#...#','#...#.#...#','#...#.....#','#...###...#','#.........#','#.........#','###########'],
+    start: [2.5,7.55,-Math.PI/2], foe:[8.4,3.55], palette:[[16,30,43],[52,93,100],[20,52,61],[56,100,98]]},
+  {tiles: ['###########','#.........#','#....#....#','#....#....#','#..###....#','#.........#','#...#..#..#','#...#..#..#','#.........#','###########'],
+    start: [5.5,7.6,-Math.PI/2], foe:[8.4,2.55], palette:[[44,28,43],[121,75,71],[43,32,43],[119,86,87]]}
+];
+const viewport = document.querySelector('#first-person');
+const view = viewport.getContext('2d', {alpha: false});
+const navigation = document.querySelector('#world-navigation');
+const worldHint = document.querySelector('#world-hint');
+const controls = new Map();
+const tactileControls = navigation.querySelectorAll('button');
+const columns = new Float32Array(viewport.width);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let player;
+let animation = null;
+let previousFrame = null;
+let worldEffect = null;
+
+function blocked(world, x, y) {
+  return world.tiles[Math.floor(y)]?.[Math.floor(x)] !== '.';
+}
+
+function canStand(world, x, y) {
+  const radius = .17;
+  return ![[x-radius,y-radius],[x-radius,y+radius],[x+radius,y-radius],[x+radius,y+radius]]
+    .some(([px,py]) => blocked(world,px,py));
+}
+
+function movePlayer(world, position, step) {
+  const x = position.x + step * Math.cos(position.angle);
+  const y = position.y + step * Math.sin(position.angle);
+  if (canStand(world,x,position.y)) position.x = x;
+  if (canStand(world,position.x,y)) position.y = y;
+}
+
+function clearMovement() {
+  controls.clear();
+  previousFrame = null;
+}
+
+function resetWorld() {
+  const world = worlds[campaign?.chapter ?? 0];
+  let [x,y,angle] = world.start;
+  if (campaign && ['fight','won','lost','complete'].includes(campaign.phase)) {
+    // Battles lock the view on their target. Existing battle saves enter here as well.
+    [x,y] = [world.foe[0], world.foe[1] + 1.45];
+    angle = -Math.PI/2;
+  }
+  player = {x,y,angle};
+  worldEffect = null;
+  clearMovement();
+  requestWorldFrame();
+}
+
+function updateWorldControls() {
+  navigation.hidden = campaign?.phase !== 'approach';
+  worldHint.textContent = campaign?.phase === 'approach' ?
+    'Follow the amber trail. Hold Walk to move or hold either side to turn.' :
+    campaign?.phase === 'fight' ? 'Cast at the beast using the gesture below.' : '';
+  requestWorldFrame();
+}
+
+function requestWorldFrame() {
+  if (animation === null && !document.hidden) animation = requestAnimationFrame(worldFrame);
+}
+
+function worldFrame(time) {
+  animation = null;
+  const dt = Math.min((time - (previousFrame ?? time)) / 1000, .045);
+  previousFrame = time;
+  const world = worlds[campaign?.chapter ?? 0];
+  if (campaign?.phase === 'approach' && !cinematic.open) {
+    const active = new Set(controls.values());
+    const speed = Number(active.has('forward')) - Number(active.has('backward'));
+    const turn = Number(active.has('right')) - Number(active.has('left'));
+    player.angle += turn * dt * 1.75;
+    movePlayer(world,player,speed * dt * 2.45);
+    if (Math.hypot(player.x-world.foe[0],player.y-world.foe[1]) < 1.8 &&
+        visibleTarget(world,player)) {
+      resetWorldForBattle();
+    }
+  }
+  if (worldEffect && time - worldEffect.start > 500) worldEffect = null;
+  drawWorld(world,time);
+  if (controls.size || worldEffect) requestWorldFrame();
+  else previousFrame = null;
+}
+
+function visibleTarget(world, position) {
+  const dx = world.foe[0] - position.x, dy = world.foe[1] - position.y;
+  const steps = Math.ceil(Math.hypot(dx,dy) * 9);
+  for (let i=1; i<steps; i++) {
+    if (blocked(world,position.x+dx*i/steps,position.y+dy*i/steps)) return false;
+  }
+  return true;
+}
+
+function resetWorldForBattle() {
+  campaign.phase = 'fight';
+  resetWorld();
+  renderCampaign(chapters[campaign.chapter].entry);
+}
+
+function trailPath(world, position) {
+  const start = [Math.floor(position.x), Math.floor(position.y)];
+  const goal = [Math.floor(world.foe[0]), Math.floor(world.foe[1])];
+  const key = (x,y) => y * world.tiles[0].length + x;
+  const startKey = key(...start);
+  const goalKey = key(...goal);
+  const parents = new Map([[startKey,null]]);
+  const queue = [start];
+  for (let i=0; i<queue.length && !parents.has(goalKey); i++) {
+    const [x,y] = queue[i];
+    for (const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]) {
+      const next = key(nx,ny);
+      if (blocked(world,nx,ny) || parents.has(next)) continue;
+      parents.set(next,key(x,y));
+      queue.push([nx,ny]);
+    }
+  }
+  if (!parents.has(goalKey)) return [];
+  const path = [];
+  const width = world.tiles[0].length;
+  for (let next = goalKey; next !== startKey; next = parents.get(next)) {
+    path.push([next%width+.5,Math.floor(next/width)+.5]);
+  }
+  return path.reverse();
+}
+
+function setMovement(key, direction) {
+  if (campaign?.phase !== 'approach' || cinematic.open) return;
+  controls.set(key,direction);
+  requestWorldFrame();
+}
+
+for (const button of tactileControls) {
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    button.setPointerCapture(event.pointerId);
+    setMovement(event.pointerId,button.dataset.move);
+  });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+    button.addEventListener(event, e => controls.delete(e.pointerId));
+  }
+  button.addEventListener('click', event => {
+    if (event.detail || campaign?.phase !== 'approach' || cinematic.open) return;
+    // A keyboard-activated button also works without a held pointer.
+    const direction = button.dataset.move;
+    const world = worlds[campaign.chapter];
+    if (direction === 'forward' || direction === 'backward') {
+      movePlayer(world,player,direction === 'forward' ? .25 : -.25);
+    } else player.angle += direction === 'right' ? .18 : -.18;
+    requestWorldFrame();
+  });
+}
+const moveKeys = new Map(Object.entries({w:'forward',a:'left',s:'backward',d:'right',
+  ArrowUp:'forward',ArrowLeft:'left',ArrowDown:'backward',ArrowRight:'right'}));
+document.addEventListener('keydown', event => {
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (forestActive || !moveKeys.has(key) || event.ctrlKey || event.metaKey || event.altKey ||
+      campaign?.phase !== 'approach' || cinematic.open ||
+      event.target.closest('input,select,textarea,[contenteditable]')) return;
+  event.preventDefault();
+  setMovement(event.code,moveKeys.get(key));
+});
+document.addEventListener('keyup', event => controls.delete(event.code));
+window.addEventListener('blur', clearMovement);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearMovement();
+  else requestWorldFrame();
+});
+
+function rgb(values, brightness=1) {
+  return 'rgb(' + values.map(value => Math.round(value*brightness)).join(',') + ')';
+}
+
+function drawWorld(world,time) {
+  const w = viewport.width, h = viewport.height;
+  const facingX = Math.cos(player.angle), facingY = Math.sin(player.angle);
+  const mid = h * .47, focal = w * .74;
+  const [sky, horizon, earth, stone] = world.palette;
+  const lit = campaign?.phase !== 'lantern';
+  const skyFade = view.createLinearGradient(0,0,0,mid);
+  skyFade.addColorStop(0,rgb(sky,.65));
+  skyFade.addColorStop(1,rgb(horizon,lit ? 1 : .53));
+  view.fillStyle = skyFade;
+  view.fillRect(0,0,w,mid+1);
+  const floor = view.createLinearGradient(0,mid,0,h);
+  floor.addColorStop(0,rgb(horizon,.64));
+  floor.addColorStop(1,rgb(earth,lit ? 1 : .4));
+  view.fillStyle = floor;
+  view.fillRect(0,mid,w,h-mid);
+
+  // Perspective ground marks give visible movement even when facing a straight corridor.
+  view.fillStyle = rgb(stone,lit ? .7 : .32);
+  for (let gx=1; gx<world.tiles[0].length-1; gx++) {
+    for (let gy=1; gy<world.tiles.length-1; gy++) {
+      if (blocked(world,gx+.5,gy+.5)) continue;
+      const dx=gx+.5-player.x, dy=gy+.5-player.y;
+      const z=dx*facingX+dy*facingY;
+      if (z < .5 || z > 9) continue;
+      const sx=w/2+focal*(-dx*facingY+dy*facingX)/z;
+      const sy=mid+focal*.55/z;
+      view.fillRect(sx-focal*.045/z,sy,focal*.09/z,Math.max(1,3/z));
+    }
+  }
+
+  let waypointAngle = 0;
+  if (campaign?.phase === 'approach') {
+    const route = trailPath(world,player);
+    view.fillStyle='#dcb16d';
+    for (const [x,y] of route) {
+      const dx=x-player.x, dy=y-player.y;
+      const z=dx*facingX+dy*facingY;
+      if (z<.5 || z>7) continue;
+      const sx=w/2+focal*(-dx*facingY+dy*facingX)/z;
+      const sy=mid+focal*.55/z;
+      const size=Math.max(1,9/z);
+      view.fillRect(sx-size,sy,size*2,size*.52);
+    }
+    const [x,y] = route[0] ?? world.foe;
+    waypointAngle = Math.atan2(y-player.y,x-player.x)-player.angle;
+  }
+
+  for (let x=0; x<w; x+=3) {
+    const sideways=(x-w/2)/focal;
+    const rayX=facingX-facingY*sideways, rayY=facingY+facingX*sideways;
+    let distance=.12;
+    let wx,wy;
+    for (;distance<12;distance+=.04) {
+      wx=player.x+rayX*distance; wy=player.y+rayY*distance;
+      if (blocked(world,wx,wy)) break;
+    }
+    columns.fill(distance,x,x+3);
+    if (distance>=12) continue;
+    const height=Math.min(h*3,focal*1.4/distance);
+    const texture = Math.floor((wx+wy)*25)%6;
+    const shade=Math.max(.18,1-distance*.087) * (lit ? 1 : .57) * (.72+texture*.047);
+    view.fillStyle=rgb(stone,shade);
+    view.fillRect(x,mid-height*.62,3,height);
+    view.fillStyle=rgb(horizon,shade*.86);
+    view.fillRect(x,mid+height*.20,3,Math.max(1,height*.045));
+  }
+
+  const dx=world.foe[0]-player.x, dy=world.foe[1]-player.y;
+  const depth=dx*facingX+dy*facingY;
+  const ox=w/2+focal*(-dx*facingY+dy*facingX)/depth;
+  if (depth>.2 && ox>0 && ox<w && depth<columns[Math.floor(ox)]) {
+    const base=mid+focal*.42/depth;
+    if (campaign?.phase==='approach') drawBeacon(ox,base,focal/depth);
+    if (['fight','lost'].includes(campaign?.phase) || worldEffect?.kind==='impact') {
+      drawBeast(ox,base,focal*.9/depth,time);
+    }
+  }
+  if (campaign?.phase === 'approach') {
+    view.save();
+    view.translate(w/2,24);
+    view.rotate(waypointAngle);
+    view.fillStyle='#ffe3a4';
+    view.beginPath();
+    view.moveTo(0,-9); view.lineTo(6,6); view.lineTo(0,3); view.lineTo(-6,6);
+    view.closePath(); view.fill();
+    view.restore();
+  }
+  drawWand(w,h,time);
+  view.strokeStyle='#efe5c7a0';
+  view.lineWidth=1;
+  view.beginPath();
+  view.moveTo(w/2-5,mid); view.lineTo(w/2+5,mid);
+  view.moveTo(w/2,mid-5); view.lineTo(w/2,mid+5); view.stroke();
+}
+
+function drawBeacon(x,y,size) {
+  const top=y-size*.73, radius=Math.min(34,size*.38);
+  const glow=view.createRadialGradient(x,top,0,x,top,radius);
+  glow.addColorStop(0,'#ffdd84'); glow.addColorStop(1,'#ffb95b00');
+  view.fillStyle=glow;
+  view.fillRect(x-radius,top-radius,radius*2,radius*2);
+  view.fillStyle='#f7d997';
+  view.fillRect(x-2,top-3,4,6);
+}
+
+function drawBeast(x,y,size,time) {
+  const stage=campaign.chapter;
+  const hit=worldEffect?.kind==='impact' ? Math.max(0,1-(time-worldEffect.start)/500) : 0;
+  view.save();
+  view.translate(x+(reduced.matches ? 0 : hit*14),y);
+  view.scale(size,size);
+  view.fillStyle='#0c101799';
+  view.beginPath(); view.ellipse(0,0,.56,.09,0,0,Math.PI*2); view.fill();
+  view.fillStyle=['#25352f','#456062','#3b2e43'][stage];
+  view.beginPath(); view.ellipse(0,-.27,.49,.32,0,0,Math.PI*2); view.fill();
+  view.fillStyle=['#434c39','#5d7970','#5b4057'][stage];
+  view.beginPath();
+  view.moveTo(-.34,-.43); view.lineTo(-.46,-.78-stage*.055); view.lineTo(-.12,-.62);
+  view.lineTo(.12,-.62); view.lineTo(.46,-.78-stage*.055); view.lineTo(.34,-.43);
+  view.lineTo(.2,-.17); view.lineTo(-.2,-.17); view.closePath(); view.fill();
+  view.fillStyle=enemyCharges(campaign.turn) ? '#ff8065' : '#f4d482';
+  view.fillRect(-.24,-.48,.13,.035); view.fillRect(.11,-.48,.13,.035);
+  view.fillStyle='#121920';
+  view.fillRect(-.085,-.32,.17,.07);
+  view.restore();
+}
+
+function drawWand(w,h,time) {
+  const tipX=w*.66, tipY=h*.62;
+  view.lineCap='round';
+  view.strokeStyle='#231a1a'; view.lineWidth=12;
+  view.beginPath(); view.moveTo(w*.84,h*1.05); view.lineTo(tipX,tipY); view.stroke();
+  view.strokeStyle='#a77b52'; view.lineWidth=3; view.stroke();
+  if (!worldEffect) return;
+  const elapsed=Math.max(0,Math.min(1,(time-worldEffect.start)/500));
+  view.save();
+  view.globalAlpha=1-elapsed;
+  view.strokeStyle=worldEffect.kind==='ward' ? '#a8e4ed' : '#ffe39b';
+  view.lineWidth=worldEffect.kind==='ward' ? 5 : 6;
+  view.beginPath();
+  if (worldEffect.kind==='ward') view.arc(w/2,h*.48,h*.35,0,2*Math.PI);
+  else {view.moveTo(tipX,tipY);view.lineTo(w/2,h*.46);}
+  view.stroke();
+  view.restore();
+}
+
+const forestAssetNames=['river-basin','ward-bridge','keepers-waystation'];
+
+function parseTrailMesh(buffer,groups){
+  const view=new DataView(buffer);
+  if(view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||
+     view.getUint32(8,true)!==buffer.byteLength)throw new Error('Invalid GLB');
+  const jsonSize=view.getUint32(12,true);
+  const dataStart=jsonSize+28;
+  if(view.getUint32(16,true)!==0x4e4f534a||dataStart>buffer.byteLength||
+     view.getUint32(dataStart-4,true)!==0x004e4942)throw new Error('Missing GLB chunks');
+  const json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jsonSize)));
+  function accessor(index){
+    const acc=json.accessors[index], bin=json.bufferViews[acc.bufferView];
+    if(acc.componentType!==5126||acc.type!=='VEC3'||bin.byteStride||bin.buffer!==0||
+       acc.sparse||acc.count*12>bin.byteLength)throw new Error('Unexpected mesh layout');
+    return new Float32Array(buffer,dataStart+(bin.byteOffset??0)+(acc.byteOffset??0),acc.count*3);
+  }
+  for(const {primitives} of json.meshes){
+    for(const {attributes,material,indices,mode} of primitives){
+      if(indices!==undefined||(mode!==undefined&&mode!==4)||!(material>=0&&material<=4))
+        throw new Error('Unexpected mesh primitive');
+      const p=accessor(attributes.POSITION),n=accessor(attributes.NORMAL),c=accessor(attributes.COLOR_0);
+      if(p.length!==n.length||p.length!==c.length||p.length%9)throw new Error('Invalid triangle data');
+      if(!groups.has(material))groups.set(material,[]);
+      const output=groups.get(material);
+      for(let i=0;i<p.length;i+=3){
+        const sun=Math.max(0,.34*n[i]+.84*n[i+1]+.40*n[i+2]);
+        const light=material===4?1:.62+.42*sun;
+        output.push(p[i],p[i+1],p[i+2],c[i]*light,c[i+1]*light,c[i+2]*light);
+      }
+    }
+  }
+}
+async function loadOverhaulAssets(){
+  const meshes=new Map();
+  const data=forestAssetNames.map(async name=>{
+    const response=await fetch('./assets/'+name+'.glb');
+    if(!response.ok)throw new Error(name+' returned '+response.status);
+    return response.arrayBuffer();
+  });
+  const atlas=new Image();
+  atlas.src='./assets/surfaces.webp';
+  const horizon=document.querySelector('#forest-horizon');
+  const [buffers]=await Promise.all([Promise.all(data),atlas.decode(),horizon.decode()]);
+  for(const buffer of buffers)parseTrailMesh(buffer,meshes);
+  return {meshes,atlas};
+}
+
+function createForestRenderer(canvas,assets) {
+  const gl=canvas.getContext('webgl',{alpha:true,antialias:false});
+  const software=gl ? null : canvas.getContext('2d',{alpha:true});
+  if(!gl&&!software)return null;
+  const vertex=`
+  attribute vec3 aPos,aColor;
+  attribute float aMaterial;
+  uniform vec3 uEye,uOffset;
+  uniform vec2 uYaw,uPitch,uFacing;
+  uniform vec2 uScreen;
+  varying vec3 vColor,vPos;
+  varying float vDepth,vMaterial;
+  void main(){
+    vPos=vec3(aPos.x*uFacing.y-aPos.z*uFacing.x,aPos.y,
+      aPos.z*uFacing.y+aPos.x*uFacing.x)+uOffset;
+    vec3 d=vPos-uEye;
+    float f=dot(d,vec3(uYaw.x,0.,-uYaw.y)), r=dot(d,vec3(uYaw.y,0.,uYaw.x));
+    float z=f*uPitch.y+d.y*uPitch.x, y=d.y*uPitch.y-f*uPitch.x;
+    gl_Position=vec4(r/uScreen.x*1.55,y*1.55,z*1.004-.12,z);
+    vDepth=z;vColor=aColor;vMaterial=aMaterial;
+  }`;
+  const fragment=`
+  precision mediump float;
+  uniform sampler2D uAtlas;
+  uniform float uTime;
+  varying vec3 vColor,vPos;
+  varying float vDepth,vMaterial;
+  void main(){
+    vec3 color=vColor;
+    if(vMaterial>=0. && vMaterial<3.6){
+      float tile=floor(vMaterial+.5);
+      vec2 surface=vec2(vPos.x*.71+vPos.z*.50,vPos.y+vPos.z*.65);
+      if(tile==2.)surface=vec2(vPos.y+vPos.z*1.72,vPos.x*.48);
+      vec2 coord=(fract(surface)*.96+.02);
+      vec3 tex=texture2D(uAtlas,vec2((tile+coord.x)*.25,coord.y)).rgb;
+      color*=.52+tex*1.07;
+    }
+    if(vMaterial>4.5){
+      float ripple=sin(vPos.z*20.+vPos.x*6.+sin(vPos.x*3.)+uTime*1.65);
+      color*=.93+.15*pow(max(0.,ripple),4.);
+      color=mix(color,vec3(.31,.42,.42),clamp(vDepth/37.,0.,.63));
+    }
+    float fog=clamp(vDepth/64.,0.,.88);
+    gl_FragColor=vec4(mix(color,vec3(.36,.43,.41),fog),1.);
+  }`;
+  function compile(type,source){
+    const shader=gl.createShader(type);
+    gl.shaderSource(shader,source); gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+    return shader;
+  }
+  let pos,color,shaderMaterial,uniforms;
+  if(gl){
+  const program=gl.createProgram();
+  gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));
+  gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  pos=gl.getAttribLocation(program,'aPos');color=gl.getAttribLocation(program,'aColor');
+  shaderMaterial=gl.getAttribLocation(program,'aMaterial');
+  uniforms=Object.fromEntries(['Eye','Offset','Yaw','Pitch','Screen','Facing','Atlas','Time'].map(name=>[name,gl.getUniformLocation(program,'u'+name)]));
+  gl.enableVertexAttribArray(pos); gl.enableVertexAttribArray(color);
+  gl.enableVertexAttribArray(shaderMaterial);
+  gl.enable(gl.DEPTH_TEST);
+  const tex=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,assets.atlas);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.uniform1i(uniforms.Atlas,0);
+  }
+  function mesh(data,material=-1){
+    if(!gl)return {data};
+    const packed=new Float32Array(data.length/6*7);
+    for(let i=0,j=0;i<data.length;i+=6,j+=7){
+      for(let k=0;k<6;k++)packed[j+k]=data[i+k];
+      packed[j+6]=material;
+    }
+    const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,packed,gl.STATIC_DRAW);
+    return {buffer,count:data.length/6};
+  }
+  const ground=[.20,.29,.15], bark=[.27,.20,.13], leaf=[.14,.29,.17], stone=[.40,.43,.36];
+  const board=[.36,.27,.17], gold=[1,.65,.26], ember=[1,.82,.36];
+  function tri(dst,a,b,c,rgb,shade=1){
+    const tone=rgb.map(n=>n*shade);
+    for(const point of [a,b,c])dst.push(...point,...tone);
+  }
+  function quad(dst,a,b,c,d,rgb,shade){tri(dst,a,b,c,rgb,shade);tri(dst,a,c,d,rgb,shade);}
+  function box(dst,x,y,z,w,h,d,rgb){
+    const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],c=[x+w/2,y,z+d/2],e=[x-w/2,y,z+d/2];
+    const [A,B,C,E]=[a,b,c,e].map(p=>[p[0],y+h,p[2]]);
+    quad(dst,A,B,C,E,rgb,1.12);quad(dst,a,b,B,A,rgb,.74);quad(dst,b,c,C,B,rgb,.90);
+    quad(dst,c,e,E,C,rgb,.82);quad(dst,e,a,A,E,rgb,.68);
+  }
+  function cone(dst,x,y,z,r,h,rgb,count=7){
+    for(let i=0;i<count;i++){
+      const a=i/count*2*Math.PI,b=(i+1)/count*2*Math.PI;
+      tri(dst,[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],[x,y+h,z],rgb,.76+.26*Math.cos(a));
+    }
+  }
+  function lamp(dst,x,z){
+    box(dst,x,0,z,.13,.9,.13,board);box(dst,x,.9,z,.34,.38,.34,gold);
+    cone(dst,x,1.28,z,.27,.17,stone,4);
+  }
+  let seed=121;
+  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+  const scenery=[],gate=[],keeper=[],wolf=[],bolt=[];
+  const water=[];
+  quad(water,[-39,-.27,-1.43],[39,-.27,-1.43],[39,-.27,1.43],[-39,-.27,1.43],[.16,.32,.36],1);
+  for(let i=0;i<156;i++){
+    const x=random()*36-18,z=random()*42-25;
+    if(Math.abs(x)<2.3||Math.abs(z)<2.6|| (z>3&&z<12&&Math.abs(x)<8) ||
+       (z<-5&&z>-16&&Math.abs(x)<6))continue;
+    const scale=.67+random()*.78;
+    forestTrunks.push([x,z,.22*scale]);
+    const trunk=.14*scale;
+    cone(scenery,x,0,z,trunk,3.8*scale,bark,7);
+    for(let j=0;j<5;j++){
+      const spread=(1.0-j*.138)*scale;
+      const bottom=(.82+j*.61)*scale;
+      const tip=[x+(random()-.5)*.55*scale,bottom+1.28*scale,z+(random()-.5)*.55*scale];
+      const needles=[.12+random()*.075,.215+random()*.085,.147+random()*.04];
+      const ring=[];
+      for(let k=0;k<9;k++){
+        const a=k/9*Math.PI*2+i;
+        const r=spread*(.76+random()*.39);
+        ring.push([x+Math.cos(a)*r,bottom+random()*.20*scale,z+Math.sin(a)*r]);
+      }
+      for(let k=0;k<ring.length;k++)tri(scenery,ring[k],ring[(k+1)%ring.length],tip,needles,.78+k*.034);
+    }
+  }
+  for(let i=0;i<220;i++){
+    const x=random()*32-16,z=random()*36-23;
+    if(Math.abs(x)<1.45||Math.abs(z)<2.1)continue;
+    const r=.08+random()*.17;
+    cone(scenery,x,0,z,r,r*(1+random()),[.24,.37,.17],5);
+  }
+  for(const [x,z] of [[-2.1,6.9],[0,9],[1.82,2.6],[-1.75,-2.75],[2,-7],[-1.4,-12]])lamp(scenery,x,z);
+  for(let i=0;i<11;i++)box(scenery,5.3+Math.cos(i/11*6.28)*1.4,0,5+Math.sin(i/11*6.28)*1.4,.23,.3+random()*.7,.28,stone);
+  box(scenery,5.3,0,5,.78,.83,.68,stone);
+  box(scenery,5.3,.84,5,.21,.12,.21,gold);
+  for(let i=0;i<13;i++){
+    const a=i/13*6.28;
+    box(scenery,Math.cos(a)*5.8,0,-11+Math.sin(a)*5.8,.53,.55+random()*1.7,.62,stone);
+  }
+  for(let i=0;i<5;i++)box(gate,(i-2)*.52,.02,2.34,.16,1.27,.19,gold);
+  box(gate,0,1.26,2.34,2.6,.12,.16,ember);
+  box(keeper,0,0,0,.46,1.23,.37,[.42,.27,.18]);
+  cone(keeper,0,.90,0,.46,.58,[.38,.32,.22],8);
+  box(keeper,0,1.16,-.15,.23,.19,.24,[.64,.45,.30]);
+  box(wolf,0,.28,.06,.63,.51,1.10,[.25,.20,.15]);
+  box(wolf,0,.45,-.54,.53,.40,.39,[.39,.30,.20]);
+  for (const x of [-.22,.22]){
+    for(const z of [-.32,.43])box(wolf,x,0,z,.14,.36,.14,bark);
+    cone(wolf,x,.76,-.54,.13,.25,leaf,5);
+    box(wolf,x,.64,-.75,.10,.055,.03,ember);
+  }
+  box(wolf,0,.40,-.80,.31,.20,.32,[.46,.37,.24]);
+  cone(wolf,0,.35,.76,.14,.5,leaf,5);
+  cone(bolt,0,0,0,.14,.22,ember,6);
+  const authored=[...assets.meshes.entries()].map(([material,vertices])=>mesh(vertices,material));
+  const models={scenery:mesh(scenery),water:mesh(water,5),authored,gate:mesh(gate),keeper:mesh(keeper),wolf:mesh(wolf),bolt:mesh(bolt)};
+  canvas.dataset.renderer=software?'canvas-fallback':'webgl-materials';
+  if(software)return drawForestSoftware(canvas,software,models);
+  function draw(model,x=0,y=0,z=0,angle=0){
+    gl.bindBuffer(gl.ARRAY_BUFFER,model.buffer);
+    gl.vertexAttribPointer(pos,3,gl.FLOAT,false,28,0);
+    gl.vertexAttribPointer(color,3,gl.FLOAT,false,28,12);
+    gl.vertexAttribPointer(shaderMaterial,1,gl.FLOAT,false,28,24);
+    gl.uniform3f(uniforms.Offset,x,y,z);
+    gl.uniform2f(uniforms.Facing,Math.sin(angle),Math.cos(angle));
+    gl.drawArrays(gl.TRIANGLES,0,model.count);
+  }
+  return state=>{
+    const width=Math.max(1,Math.round(canvas.clientWidth)),height=Math.max(1,Math.round(canvas.clientHeight));
+    const scale=Math.min(1,1040/width,720/height);
+    const w=Math.round(width*scale),h=Math.round(height*scale);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
+    const {x,z,yaw,pitch}=state;
+    gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniform2f(uniforms.Screen,w/h,0);
+    gl.uniform3f(uniforms.Eye,x,1.55,z);
+    gl.uniform2f(uniforms.Yaw,Math.sin(yaw),Math.cos(yaw));
+    gl.uniform2f(uniforms.Pitch,Math.sin(pitch),Math.cos(pitch));
+    gl.uniform1f(uniforms.Time,performance.now()/1000);
+    draw(models.water);
+    for(const model of models.authored)draw(model);
+    draw(models.scenery);
+    if(state.stage<2)draw(models.gate);
+    draw(models.keeper,-2.1,0,8);
+    if(state.stage===2&&state.wolfHp>0)draw(models.wolf,state.wolfX,state.tell>0?.1:0,state.wolfZ,
+      Math.atan2(state.wolfX-x,state.wolfZ-z));
+    if(state.effect?.kind==='Kindle'){
+      const f=Math.min(1,state.effect.timer/.24);
+      const d=(1-f)*7+.7;
+      draw(models.bolt,x+Math.sin(yaw)*d,1.35+d*Math.sin(pitch),z-Math.cos(yaw)*d);
+    }
+  };
+}
+
+function drawForestSoftware(canvas,context,models) {
+  function render(state) {
+    const width=Math.max(1,Math.min(720,canvas.clientWidth));
+    const height=Math.max(1,Math.round(width*canvas.clientHeight/Math.max(1,canvas.clientWidth)));
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+    context.clearRect(0,0,width,height);
+    const sx=Math.sin(state.yaw),cz=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch);
+    const focal=height*.775;
+    const faces=[];
+    function collect(model,ox=0,oy=0,oz=0,angle=0) {
+      const {data}=model;
+      const sn=Math.sin(angle),cs=Math.cos(angle);
+      for(let i=0;i<data.length;i+=18){
+        const polygon=[];
+        for(let offset=i;offset<i+18;offset+=6){
+          const x=data[offset]*cs-data[offset+2]*sn+ox-state.x;
+          const y=data[offset+1]+oy-1.55;
+          const z=data[offset+2]*cs+data[offset]*sn+oz-state.z;
+          const forward=x*sx-z*cz;
+          polygon.push([x*cz+z*sx,y*cp-forward*sp,forward*cp+y*sp]);
+        }
+        if(polygon.every(point=>point[2]<.12)||polygon.every(point=>point[2]>39))continue;
+        const clipped=[];
+        for(let j=0;j<3;j++){
+          const current=polygon[j],next=polygon[(j+1)%3];
+          const currentInside=current[2]>=.12,nextInside=next[2]>=.12;
+          if(currentInside)clipped.push(current);
+          if(currentInside!==nextInside){
+            const k=(.12-current[2])/(next[2]-current[2]);
+            clipped.push([current[0]+(next[0]-current[0])*k,current[1]+(next[1]-current[1])*k,.12]);
+          }
+        }
+        const points=clipped.map(([x,y,z])=>[width/2+focal*x/z,height/2-focal*y/z]);
+        if(points.every(p=>p[0]<0)||points.every(p=>p[0]>width)||points.every(p=>p[1]<0)||points.every(p=>p[1]>height))continue;
+        const depth=clipped.reduce((total,p)=>total+p[2],0)/clipped.length;
+        const fog=Math.min(.8,depth/38);
+        const color=[.2,.31,.26].map((base,n)=>Math.round((data[i+3+n]*(1-fog)+base*fog)*255));
+        faces.push({points,depth,color});
+      }
+    }
+    collect(models.water);
+    for(const model of models.authored)collect(model);
+    collect(models.scenery);
+    if(state.stage<2)collect(models.gate);
+    collect(models.keeper,-2.1,0,8);
+    if(state.stage===2&&state.wolfHp>0)collect(models.wolf,state.wolfX,state.tell>0?.1:0,state.wolfZ,
+      Math.atan2(state.wolfX-state.x,state.wolfZ-state.z));
+    if(state.effect?.kind==='Kindle'){
+      const d=(1-Math.min(1,state.effect.timer/.24))*7+.7;
+      collect(models.bolt,state.x+sx*d,1.35+d*sp,state.z-cz*d);
+    }
+    faces.sort((a,b)=>b.depth-a.depth);
+    for(const {points,color} of faces){
+      context.fillStyle='rgb('+color.join(',')+')';
+      context.beginPath();context.moveTo(...points[0]);
+      for(const point of points.slice(1))context.lineTo(...point);
+      context.closePath();context.fill();
+    }
+  }
+  let previous=0, lastKey='';
+  return state=>{
+    const now=performance.now();
+    const key=[state.x,state.z,state.yaw,state.pitch,state.stage,state.wolfX,state.wolfZ,
+      state.wolfHp,state.tell,state.effect?.timer,canvas.clientWidth,canvas.clientHeight].join(',');
+    if(key===lastKey||now-previous<40)return;
+    previous=now;lastKey=key;render(state);
+  };
+}
+
+const forest = document.querySelector('#forest-game');
+const forestCanvas = document.querySelector('#forest-view');
+const forestHorizon = document.querySelector('#forest-horizon');
+const forestStick = document.querySelector('#forest-stick');
+const forestPanel = document.querySelector('#forest-camera-panel');
+const forestCamera = document.querySelector('#live-mode');
+const forestHome = forestCamera.parentNode;
+const forestHomeNext = forestCamera.nextSibling;
+const cameraSpell = document.querySelector('#forest-camera-spell');
+const forestSaveKey = 'lost-lantern-forest-v1';
+const forestButtons = Object.fromEntries(['objective','message','health','player','foe','act','marker','ward','light','ending'].map(id =>
+  [id,document.querySelector('#forest-'+id)]));
+const forestSites = {keeper:[-2.1,8], relic:[5.3,5], ward:[0,2.34]};
+const forestTrunks=[];
+const forestInput = {stick:null, look:null, axes:[0,0], keys:new Set()};
+let forestActive = false;
+let forestDraw, forestFrame, forestTime, forestState, forestMessageUntil;
+
+function forestInitial(stage=0, charm=false) {
+  const start=[[0,13.5],[0,8],[0,-5],[0,-5]][stage];
+  return {stage,charm,x:start[0],z:start[1],yaw:0,pitch:-.06,hp:charm?6:5,wolfHp:6,
+    wolfX:0,wolfZ:-11,waiting:2,tell:0,shield:0,stagger:0,cooldown:0,effect:null};
+}
+
+function readForestSave() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(forestSaveKey));
+    if([0,1,2,3].includes(saved?.stage))return forestInitial(saved.stage,saved.charm===true);
+  } catch {}
+  return forestInitial();
+}
+function saveForest() {
+  try{localStorage.setItem(forestSaveKey,JSON.stringify({stage:forestState.stage,charm:forestState.charm}));}catch{}
+}
+
+let forestLoading = false;
+function openForest() {
+  if(forestActive || forestLoading)return true;
+  if(forestDraw)return startLoadedForest();
+  forestLoading=true;
+  const status=document.querySelector('#overhaul-status');
+  status.textContent='Loading Lantern Trail models…';
+  loadOverhaulAssets().then(assets=>{
+    forestDraw=createForestRenderer(forestCanvas,assets);
+    if(!forestDraw)throw new Error('No renderer available');
+    status.textContent='';
+    document.querySelector('#forest-asset-status').textContent=
+      forestCanvas.dataset.renderer==='webgl-materials' ?
+      'Textured world · 3 mesh assets loaded' : 'Compatibility renderer · 3 mesh assets loaded';
+    startLoadedForest();
+  }).catch(error=>{
+    console.error(error);
+    status.textContent='Lantern Trail assets could not open. Reload the page and try again.';
+  }).finally(()=>{forestLoading=false;});
+  return true;
+}
+function startLoadedForest() {
+  clearMovement();
+  cancelCast();
+  if(typeof cinematic!=='undefined' && cinematic.open)closeCutscene();
+  forestActive=true;
+  forestState=readForestSave();
+  forest.hidden=false;
+  document.body.classList.add('playing-forest');
+  forestPanel.append(forestCamera);
+  cameraSpell.value='Lumos';
+  forestTime=null;
+  updateForestUI();
+  forestMessage(forestState.stage===0 ? 'Drag Move to walk. Swipe the scene to look. Find the keeper by the light.' :
+    forestState.stage===1 ? 'Cast Kindle at the bridge ward. Explore the grove first if you like.' :
+    'Checkpoint restored.',4);
+  document.querySelector('#forest-exit').focus({preventScroll:true});
+  forestFrame=requestAnimationFrame(updateForest);
+  return true;
+}
+
+function closeForest() {
+  if(!forestActive)return;
+  forestActive=false;
+  cancelAnimationFrame(forestFrame);
+  if(!liveStop.disabled)stopCamera();
+  forestPanel.hidden=true;
+  if(campaign?.phase==='fight') selectSpell(enemyCharges(campaign.turn)?'Nox':'Lumos');
+  forestHome.insertBefore(forestCamera,forestHomeNext);
+  forest.hidden=true;
+  document.body.classList.remove('playing-forest');
+  clearForestInput();
+  (campaign ? document.querySelector('#open-forest') : questStart).focus({preventScroll:true});
+}
+
+function clearForestInput(){
+  forestInput.stick=null;forestInput.look=null;forestInput.axes=[0,0];forestInput.keys.clear();
+  forestStick.classList.remove('active');
+}
+function forestDistance(point){return Math.hypot(forestState.x-point[0],forestState.z-point[1]);}
+function forestMessage(message, seconds=3){
+  forestButtons.message.textContent=message;
+  forestButtons.message.hidden=false;
+  forestMessageUntil=performance.now()+seconds*1000;
+}
+function forestWall(x,z,stage){
+  return Math.abs(x)>17||z>16||z<-17||
+    (x>-5.4&&x<-2.23&&z>6.12&&z<9.1)||
+    (Math.abs(z)<2.12&&Math.abs(x)>1.17)||
+    (stage<2&&Math.abs(z-2.34)<.26&&Math.abs(x)<1.4)||
+    forestTrunks.some(([tx,tz,radius])=>Math.hypot(x-tx,z-tz)<radius+.17);
+}
+function moveForest(dx,dz) {
+  const s=forestState;
+  if(!forestWall(s.x+dx,s.z,s.stage))s.x+=dx;
+  if(!forestWall(s.x,s.z+dz,s.stage))s.z+=dz;
+}
+function forestAim(x,z,degrees){
+  const s=forestState;
+  const delta=Math.atan2(x-s.x,s.z-z)-s.yaw;
+  return Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<degrees*Math.PI/180;
+}
+function talkForest(){
+  if(forestState.stage!==0||forestDistance(forestSites.keeper)>2.75)return;
+  forestState.stage=1;
+  saveForest();
+  forestMessage('“Kindle the bridge ward. If the wolf charges, raise Hushward.”',5);
+  updateForestUI();
+}
+function forestCast(kind){
+  const s=forestState;
+  if(!forestActive || s.stage===0 || s.stage===3||s.cooldown>0)return;
+  s.cooldown=.4;
+  s.effect={kind,timer:.24};
+  if(kind==='Hushward'){
+    s.shield=2.2;
+    forestMessage('Hushward raised.');
+    return;
+  }
+  if(s.stage===1){
+    if(forestDistance(forestSites.ward)<4&&forestAim(...forestSites.ward,60)){
+      s.stage=2;
+      s.waiting=2;
+      saveForest();
+      forestMessage('Bridge ward restored. Cross into the clearing.',4);
+    }else if(!s.charm&&forestDistance(forestSites.relic)<4&&forestAim(...forestSites.relic,55)){
+      s.charm=true;s.hp=6;
+      saveForest();forestMessage('A grove charm answers. Maximum health increased.');
+    }else forestMessage('Aim toward the bridge ward or the stone in the grove.');
+  } else if (s.z < -2.3 && forestDistance([s.wolfX,s.wolfZ])<10&&forestAim(s.wolfX,s.wolfZ,37)){
+    s.wolfHp=Math.max(0,s.wolfHp-(s.stagger>0?2:1));
+    if(!s.wolfHp)winForest();
+    else forestMessage(s.stagger>0?'Kindle breaks through for 2.':'Kindle strikes for 1.');
+  } else forestMessage('Bring the wolf into view before casting Kindle.');
+  updateForestUI();
+}
+function winForest() {
+  forestState.stage=3;
+  saveForest();
+  if(!campaign || campaign.chapter===0){
+    campaign={chapter:0,phase:'won',hp:Math.min(10,forestState.hp),enemy:0,turn:0};
+    resetWorld();
+    renderCampaign('The Briar Wolf retreats. You recovered a stolen flame. The path ahead is open.');
+  }
+  clearForestInput();
+  if(!liveStop.disabled)stopCamera();
+  forestPanel.hidden=true;
+  forestButtons.ending.hidden=false;
+}
+function tickWolf(dt){
+  const s=forestState;
+  if(s.stage!==2||s.z>-4)return;
+  const dx=s.x-s.wolfX,dz=s.z-s.wolfZ,distance=Math.hypot(dx,dz);
+  if(s.stagger>0){s.stagger=Math.max(0,s.stagger-dt);return;}
+  if(s.tell>0){
+    s.tell-=dt;
+    if(s.tell>0)return;
+    s.tell=0;s.waiting=2.8;
+    if(distance>4.3){forestMessage('You moved clear of the pounce.');return;}
+    if(s.shield>0){s.shield=0;s.stagger=3;forestMessage('Blocked. The wolf is staggered. Cast Kindle now!');return;}
+    s.hp=Math.max(0,s.hp-1);
+    if(!s.hp){forestState=forestInitial(2,s.charm);forestMessage('Checkpoint restored. Block the next pounce with Hushward.',4);}
+    else forestMessage('The Briar Wolf lands a pounce.');
+    return;
+  }
+  const speed=distance>2.6?1.2:0;
+  if(distance>0){
+    s.wolfX+=dx/distance*speed*dt;
+    s.wolfZ+=dz/distance*speed*dt;
+  }
+  if(distance<4.1){
+    s.waiting-=dt;
+    if(s.waiting<=0){s.tell=2.6;forestMessage('The wolf crouches. Raise Hushward or back away!',2.6);}
+  }
+}
+function updateForestUI(){
+  const s=forestState;
+  const objectives=['Talk to the keeper','Restore the bridge ward','Recover the stolen flame','Trail cleared'];
+  if(forestButtons.objective.textContent!==objectives[s.stage])forestButtons.objective.textContent=objectives[s.stage];
+  forestButtons.light.disabled=s.stage===0||s.stage===3;
+  forestButtons.ward.disabled=s.stage!==2;
+  forestButtons.act.hidden=s.stage!==0||forestDistance(forestSites.keeper)>2.75;
+  forestButtons.health.hidden=s.stage!==2 || s.z>-4;
+  forestButtons.player.max=s.charm?6:5;
+  forestButtons.player.value=s.hp;
+  forestButtons.foe.value=s.wolfHp;
+  forestButtons.ending.hidden=s.stage!==3;
+  const mark=s.stage===0?forestSites.keeper:s.stage===1?forestSites.ward:[s.wolfX,s.wolfZ];
+  forestButtons.marker.hidden=s.stage===3||!forestAim(...mark,20);
+  forestButtons.marker.textContent=s.stage===0?'Keeper':s.stage===1?'Bridge ward':s.z>-4?'Clearing':'Briar Wolf';
+  forest.classList.toggle('ward-raised',s.shield>0);
+}
+function updateForest(time){
+  if(!forestActive)return;
+  const dt=Math.min(.04,(time-(forestTime??time))/1000);
+  forestTime=time;
+  const s=forestState;
+  if(s.stage!==3&&!document.hidden){
+    const {keys,axes}=forestInput;
+    const forward=axes[1]+Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
+    const side=axes[0]+Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+    s.yaw+=(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*dt*1.8;
+    const scale=dt*3.6/Math.max(1,Math.hypot(side,forward));
+    moveForest((Math.cos(s.yaw)*side+Math.sin(s.yaw)*forward)*scale,
+      (Math.sin(s.yaw)*side-Math.cos(s.yaw)*forward)*scale);
+    s.shield=Math.max(0,s.shield-dt);s.cooldown=Math.max(0,s.cooldown-dt);
+    if(s.effect && (s.effect.timer-=dt)<=0)s.effect=null;
+    tickWolf(dt);
+  }
+  if(time>=forestMessageUntil)forestButtons.message.hidden=true;
+  updateForestUI();
+  const angle=Math.atan2(Math.sin(forestState.yaw),Math.cos(forestState.yaw));
+  forestHorizon.style.transform='translateX('+(-Math.sin(angle)*5)+'%)';
+  forestHorizon.style.opacity=String(Math.max(.26,.94-Math.abs(angle)*.26));
+  forestDraw(forestState);
+  forestFrame=requestAnimationFrame(updateForest);
+}
+
+function bindForestDrag(element,key,move){
+  element.addEventListener('pointerdown',event=>{
+    if(event.button!==0||forestInput[key])return;
+    element.setPointerCapture(event.pointerId);
+    forestInput[key]={id:event.pointerId,x:event.clientX,y:event.clientY};
+    if(key==='stick')forestStick.classList.add('active');
+  });
+  element.addEventListener('pointermove',event=>{
+    const start=forestInput[key];
+    if(start?.id===event.pointerId)move(event,start);
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])element.addEventListener(name,event=>{
+    if(forestInput[key]?.id!==event.pointerId)return;
+    forestInput[key]=null;
+    if(key==='stick'){forestInput.axes=[0,0];forestStick.classList.remove('active');}
+  });
+}
+bindForestDrag(forestStick,'stick',(event,start)=>{
+  const dx=event.clientX-start.x,dy=event.clientY-start.y;
+  const radius=Math.max(34,Math.hypot(dx,dy));
+  forestInput.axes=[dx/radius,-dy/radius];
+});
+bindForestDrag(forestCanvas,'look',(event,start)=>{
+  forestState.yaw+=(event.clientX-start.x)*.0065;
+  forestState.pitch=Math.max(-.5,Math.min(.5,forestState.pitch-(event.clientY-start.y)*.005));
+  start.x=event.clientX;start.y=event.clientY;
+});
+
+document.addEventListener('keydown',event=>{
+  if(!forestActive||event.ctrlKey||event.metaKey||event.altKey||event.target.closest('select,input,textarea'))return;
+  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code)){
+    event.preventDefault();forestInput.keys.add(event.code);
+  }
+  if(event.repeat)return;
+  if(event.code==='Digit1')forestCast('Kindle');
+  if(event.code==='Digit2')forestCast('Hushward');
+  if(event.code==='KeyE')talkForest();
+  if(event.code==='Escape')closeForest();
+});
+document.addEventListener('keyup',event=>forestInput.keys.delete(event.code));
+window.addEventListener('blur',clearForestInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearForestInput();});
+document.querySelector('#open-forest').addEventListener('click',openForest);
+document.querySelector('#forest-exit').addEventListener('click',closeForest);
+forestButtons.act.addEventListener('click',talkForest);
+forestButtons.light.addEventListener('click',()=>forestCast('Kindle'));
+forestButtons.ward.addEventListener('click',()=>forestCast('Hushward'));
+document.querySelector('#forest-onward').addEventListener('click',()=>{
+  closeForest();
+  if(campaign?.chapter===0&&campaign.phase==='won')enterChapter(1,true);
+});
+document.querySelector('#forest-camera').addEventListener('click',()=>{
+  forestPanel.hidden=false;
+});
+cameraSpell.addEventListener('change',()=>{
+  if(liveStream){cancelCast();liveStatus.textContent='Spell changed. Tap Ready to cast.';}
+});
+document.querySelector('#forest-close-camera').addEventListener('click',()=>{
+  if(!liveStop.disabled)stopCamera();
+  forestPanel.hidden=true;
+});
+
+resetWorld();
+showGuide();
+if (campaign) {
+  if (campaign.phase === 'fight') selectSpell(enemyCharges(campaign.turn) ? 'Nox' : 'Lumos');
+  renderCampaign(campaign.phase === 'complete' ? 'Campaign complete. The road lights shine again.' :
+    campaign.phase === 'won' ? 'A stolen flame is restored. Travel onward.' :
+    campaign.phase === 'lost' ? 'Your lantern went dim. Retry this chapter.' :
+    campaign.phase === 'lantern' ? chapters[campaign.chapter].opening :
+    campaign.phase === 'approach' ? 'Follow the amber light to find ' + chapters[campaign.chapter].beast + '.' :
+    'Your journey resumes mid-battle.');
+}
+</script>
+</html>
