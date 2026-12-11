@@ -1,0 +1,174 @@
+diff --git a/dist/wand-test.html b/dist/wand-test.html
+new file mode 100644
+index 0000000..4637774
+--- /dev/null
++++ b/dist/wand-test.html
+@@ -0,0 +1,37 @@
++<!doctype html>
++<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#172629"><title>Wanderfull · Wand follow test</title><link rel="stylesheet" href="./style.css">
++<style>
++#wt{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:14px;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));overflow:auto}
++#stage{position:relative;align-self:center;width:100%;aspect-ratio:4/3;max-height:100%;border:1px solid #e6cb9470;border-radius:10px;overflow:hidden;background:#0d1415}
++#stage canvas{position:absolute;inset:0;width:100%;height:100%}
++#view{opacity:.55}
++#wt aside{display:flex;flex-direction:column;gap:10px;font-size:.9rem}
++#wt h1{font-size:1.5rem;margin:0}
++#wt .row{display:flex;gap:8px;flex-wrap:wrap}
++#wt .status{padding:10px;border-radius:9px;background:#1e2929e8;border:1px solid #ecd29b55}
++#wt .status.good{border-color:#9be39b;color:#d9ffd9}
++#wt .status.warn{border-color:#f2c26c}
++#castBtn{min-height:64px;font-size:1.1rem}
++#castBtn.ready{box-shadow:0 0 18px #f2c26c;border-color:#f2c26c}
++#wt video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
++#wt small{color:#cfc6b4}
++@media (orientation:portrait){#wt{grid-template-columns:1fr}}
++</style></head>
++<body>
++<div id="wt">
++<div id="stage"><canvas id="view" width="320" height="240"></canvas><canvas id="aimLayer" width="640" height="480" aria-label="Aiming view: the reticle follows your wand tip"></canvas></div>
++<aside>
++<h1>Wand follow test</h1>
++<small>The camera follows your wand's tip and moves the reticle. You cast with the button (or Space). Nothing is recorded or uploaded.</small>
++<div class="row"><button id="start">Start camera</button><button id="flip" disabled>Use rear camera</button><button id="torch" hidden>Torch on</button></div>
++<label>Brightness threshold <input id="thresh" type="range" min="150" max="254" value="225"></label>
++<button id="castBtn" disabled>Cast</button>
++<div id="status" class="status" role="status">Tap Start camera.</div>
++<div id="stats" class="status"><small>Tracked: – · Tip size: – · Camera: –</small></div>
++<small><b>Setup:</b> dim the room. Prop the iPad facing you and put a small light, such as an iPhone flashlight, right beside its front camera. Stand 1–2 m back and point the wand tip at the camera. <b>Pass:</b> the status stays green while you move the wand slowly, the reticle follows the tip smoothly, and steering it onto the lantern then tapping Cast lights it.</small>
++<a href="./index.html" style="color:#e3be7d">Back to the game</a>
++</aside>
++<video id="cam" playsinline muted autoplay></video>
++</div>
++<script type="module" src="./wand-test.js"></script>
++</body></html>
+diff --git a/dist/wand-test.js b/dist/wand-test.js
+new file mode 100644
+index 0000000..1f4229f
+--- /dev/null
++++ b/dist/wand-test.js
+@@ -0,0 +1,91 @@
++// Wand follow test: the camera follows the wand tip (a small, very bright spot) and moves a
++// reticle. Casting is always the player's own button press; wand movement never triggers it.
++import { createWandFollower } from './wand-tracker.js';
++const $ = id => document.getElementById(id);
++const video = $('cam'), view = $('view'), vctx = view.getContext('2d');
++const layer = $('aimLayer'), actx = layer.getContext('2d');
++const status = $('status'), stats = $('stats').firstElementChild, castBtn = $('castBtn');
++const W = 160, H = 120;
++const work = document.createElement('canvas'); work.width = W; work.height = H;
++const wctx = work.getContext('2d', { willReadFrequently: true });
++let stream = null, facing = 'user', torchOn = false, running = false;
++const follower = createWandFollower(W, H);
++const lantern = { x: .72, y: .38, r: .07 };
++let aim = null, lit = false, litAt = 0, castAt = -1e9;
++
++async function start() {
++  stop();
++  if (!navigator.mediaDevices?.getUserMedia) { say('This browser cannot open the camera here. It needs Safari over https.', 'warn'); return; }
++  try {
++    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
++  } catch (e) { say('Camera unavailable: ' + (e.name === 'NotAllowedError' ? 'permission was declined.' : e.message), 'warn'); return; }
++  video.srcObject = stream;
++  await video.play().catch(() => {});
++  const caps = stream.getVideoTracks()[0].getCapabilities?.() || {};
++  $('torch').hidden = !caps.torch;
++  $('flip').disabled = false; castBtn.disabled = false;
++  $('flip').textContent = facing === 'user' ? 'Use rear camera' : 'Use front camera';
++  $('start').textContent = 'Restart camera';
++  running = true;
++  say('Looking for the wand tip…');
++  loop();
++}
++function stop() { running = false; stream?.getTracks().forEach(t => t.stop()); stream = null; torchOn = false; $('torch').textContent = 'Torch on'; }
++function say(text, cls = '') { status.textContent = text; status.className = 'status ' + cls; }
++async function toggleTorch() {
++  const track = stream?.getVideoTracks()[0]; if (!track) return;
++  try { await track.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; $('torch').textContent = torchOn ? 'Torch off' : 'Torch on'; }
++  catch { say('This camera does not allow torch control from the browser.', 'warn'); }
++}
++const onTarget = () => aim && Math.hypot(aim.x - lantern.x, (aim.y - lantern.y) * .75) < lantern.r;
++function cast() {
++  const t = performance.now();
++  if (!running || t - castAt < 150) return;
++  castAt = t;
++  if (onTarget() && !lit) { lit = true; litAt = t; navigator.vibrate?.(60); }
++}
++function drawAim(t) {
++  const w = layer.width, h = layer.height;
++  actx.clearRect(0, 0, w, h);
++  const glow = lit ? 1 : onTarget() ? .6 : .25;
++  const lx = lantern.x * w, ly = lantern.y * h;
++  const g = actx.createRadialGradient(lx, ly, 2, lx, ly, lantern.r * w * (lit ? 2.4 : 1.4));
++  g.addColorStop(0, `rgba(255,214,130,${glow})`); g.addColorStop(1, 'rgba(255,214,130,0)');
++  actx.fillStyle = g; actx.beginPath(); actx.arc(lx, ly, lantern.r * w * 2.4, 0, 7); actx.fill();
++  actx.fillStyle = lit ? '#ffd782' : '#8a6a3a'; actx.fillRect(lx - 9, ly - 13, 18, 26);
++  actx.strokeStyle = '#2a2420'; actx.lineWidth = 3; actx.strokeRect(lx - 9, ly - 13, 18, 26);
++  if (castAt > t - 300) { actx.strokeStyle = `rgba(255,226,158,${1 - (t - castAt) / 300})`; actx.lineWidth = 4; actx.beginPath(); actx.arc((aim?.x ?? .5) * w, (aim?.y ?? .5) * h, 30 + (t - castAt) / 6, 0, 7); actx.stroke(); }
++  if (aim) {
++    actx.strokeStyle = onTarget() ? '#ffe29e' : '#ffffff'; actx.lineWidth = 3;
++    actx.beginPath(); actx.arc(aim.x * w, aim.y * h, 14, 0, 7); actx.stroke();
++    actx.beginPath(); actx.moveTo(aim.x * w - 22, aim.y * h); actx.lineTo(aim.x * w - 8, aim.y * h); actx.moveTo(aim.x * w + 8, aim.y * h); actx.lineTo(aim.x * w + 22, aim.y * h); actx.stroke();
++  }
++}
++function loop() {
++  if (!running) return;
++  const t = performance.now();
++  if (video.readyState >= 2) {
++    const mirror = facing === 'user';
++    wctx.save(); if (mirror) { wctx.translate(W, 0); wctx.scale(-1, 1); }
++    wctx.drawImage(video, 0, 0, W, H); wctx.restore();
++    const r = follower.update(wctx.getImageData(0, 0, W, H).data, t, Number($('thresh').value));
++    aim = r.aim;
++    vctx.drawImage(work, 0, 0, view.width, view.height);
++    castBtn.classList.toggle('ready', onTarget() && !lit);
++    if (lit) say('The lantern is lit.', 'good');
++    else if (r.reason === 'large') say('A bright area is too large to be a wand tip (a lamp or window?). Turn it away or raise the threshold.', 'warn');
++    else if (r.trackedRatio > .8) say(onTarget() ? 'On target. Tap Cast.' : 'Wand tip found. Steer the reticle onto the lantern.', 'good');
++    else if (r.trackedRatio > .3) say('Tip found intermittently. Move the light closer to the camera lens or dim the room.', 'warn');
++    else say('Looking for the wand tip…');
++    stats.textContent = `Tracked: ${Math.round(r.trackedRatio * 100)}% · Tip size: ${r.tip ? r.tip.size + ' px' : '–'} · Camera: ${video.videoWidth}×${video.videoHeight} ${facing}`;
++  }
++  drawAim(t);
++  (video.requestVideoFrameCallback ? video.requestVideoFrameCallback(loop) : requestAnimationFrame(loop));
++}
++$('start').onclick = start;
++$('flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; start(); };
++$('torch').onclick = toggleTorch;
++castBtn.onpointerdown = e => { e.preventDefault(); cast(); };
++castBtn.onclick = e => { if (e.detail === 0) cast(); };
++window.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); cast(); } });
++document.addEventListener('visibilitychange', () => { if (document.hidden && running) { stop(); castBtn.disabled = true; say('Camera paused. Tap Restart camera.'); } });
+diff --git a/dist/wand-tracker.js b/dist/wand-tracker.js
+new file mode 100644
+index 0000000..13fbacd
+--- /dev/null
++++ b/dist/wand-tracker.js
+@@ -0,0 +1,28 @@
++// Bright-spot follower for the wand follow test.
++// It only reports where the brightest small spot is. It does not record paths,
++// recognise gestures or trigger anything: actions come from the player's own input.
++export function createWandFollower(W, H) {
++  const seen = [];             // recent {t, found} for the tracking ratio
++  let smooth = null;           // smoothed tip position, 0..1 in each axis
++  const maxBlob = Math.round(W * H * 0.012);   // bigger than ~1% of the frame is a lamp, not a tip
++  function update(px, t, threshold) {
++    let max = 0;
++    for (let i = 0; i < px.length; i += 4) { const l = (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10; if (l > max) max = l; }
++    const cut = Math.max(threshold, max - 18);
++    let n = 0, sx = 0, sy = 0;
++    if (max >= threshold) {
++      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
++        const l = (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10;
++        if (l >= cut) { n++; sx += x; sy += y; }
++      }
++    }
++    let tip = null, reason = n ? '' : 'none';
++    if (n > maxBlob) reason = 'large';
++    else if (n) tip = { x: sx / n / W, y: sy / n / H, size: n };
++    if (tip) smooth = smooth ? { x: smooth.x + (tip.x - smooth.x) * .45, y: smooth.y + (tip.y - smooth.y) * .45 } : { x: tip.x, y: tip.y };
++    seen.push({ t, found: !!tip }); while (seen.length && t - seen[0].t > 2000) seen.shift();
++    const trackedRatio = seen.filter(s => s.found).length / Math.max(1, seen.length);
++    return { tip, aim: tip ? { ...smooth } : null, trackedRatio, reason };
++  }
++  return { update };
++}

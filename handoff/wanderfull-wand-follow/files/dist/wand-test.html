@@ -1,31 +1,34 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#172629"><title>Wanderfull · Wand camera test</title><link rel="stylesheet" href="./style.css">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#172629"><title>Wanderfull · Wand follow test</title><link rel="stylesheet" href="./style.css">
 <style>
 #wt{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:14px;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));overflow:auto}
-#wt canvas{width:100%;max-height:100%;aspect-ratio:4/3;background:#0d1415;border:1px solid #e6cb9470;border-radius:10px;object-fit:contain;align-self:center}
+#stage{position:relative;align-self:center;width:100%;aspect-ratio:4/3;max-height:100%;border:1px solid #e6cb9470;border-radius:10px;overflow:hidden;background:#0d1415}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#view{opacity:.55}
 #wt aside{display:flex;flex-direction:column;gap:10px;font-size:.9rem}
 #wt h1{font-size:1.5rem;margin:0}
 #wt .row{display:flex;gap:8px;flex-wrap:wrap}
 #wt .status{padding:10px;border-radius:9px;background:#1e2929e8;border:1px solid #ecd29b55}
 #wt .status.good{border-color:#9be39b;color:#d9ffd9}
 #wt .status.warn{border-color:#f2c26c}
-#wt .cast{animation:wtflash .5s}
-@keyframes wtflash{from{background:#e0bd7d;color:#192322}}
+#castBtn{min-height:64px;font-size:1.1rem}
+#castBtn.ready{box-shadow:0 0 18px #f2c26c;border-color:#f2c26c}
 #wt video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #wt small{color:#cfc6b4}
 @media (orientation:portrait){#wt{grid-template-columns:1fr}}
 </style></head>
 <body>
 <div id="wt">
-<canvas id="view" width="320" height="240" aria-label="Camera view with wand tip marker"></canvas>
+<div id="stage"><canvas id="view" width="320" height="240"></canvas><canvas id="aimLayer" width="640" height="480" aria-label="Aiming view: the reticle follows your wand tip"></canvas></div>
 <aside>
-<h1>Wand camera test</h1>
-<small>Checks whether this device's camera can follow a wand's reflective tip. Nothing is recorded or uploaded.</small>
+<h1>Wand follow test</h1>
+<small>The camera follows your wand's tip and moves the reticle. You cast with the button (or Space). Nothing is recorded or uploaded.</small>
 <div class="row"><button id="start">Start camera</button><button id="flip" disabled>Use rear camera</button><button id="torch" hidden>Torch on</button></div>
 <label>Brightness threshold <input id="thresh" type="range" min="150" max="254" value="225"></label>
+<button id="castBtn" disabled>Cast</button>
 <div id="status" class="status" role="status">Tap Start camera.</div>
 <div id="stats" class="status"><small>Tracked: – · Tip size: – · Camera: –</small></div>
-<small><b>Setup:</b> dim the room. Prop the iPad facing you and put a small light, such as an iPhone flashlight, right beside its front camera. The tip reflects light straight back toward the light source, so the light must sit next to the lens. Stand 1–2 m back and point the wand tip at the camera. <b>Pass:</b> the status stays green while you wave slowly, and a quick flick shows "Cast".</small>
+<small><b>Setup:</b> dim the room. Prop the iPad facing you and put a small light, such as an iPhone flashlight, right beside its front camera. Stand 1–2 m back and point the wand tip at the camera. <b>Pass:</b> the status stays green while you move the wand slowly, the reticle follows the tip smoothly, and steering it onto the lantern then tapping Cast lights it.</small>
 <a href="./index.html" style="color:#e3be7d">Back to the game</a>
 </aside>
 <video id="cam" playsinline muted autoplay></video>
