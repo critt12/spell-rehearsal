@@ -1,0 +1,81 @@
+diff --git a/dist/game.js b/dist/game.js
+index 3fdb51c..deb16c9 100644
+--- a/dist/game.js
++++ b/dist/game.js
+@@ -15,7 +15,8 @@ function startGame(gl) {
+     attribute vec3 p, color;
+     uniform vec3 eye, right, up, forward, pivot;
+     uniform vec2 turn;
+-    uniform float aspect, viewModel;
++    uniform float aspect;
++    uniform mediump float viewModel;
+     varying vec3 tint, position;
+     varying float depth;
+     void main(){
+@@ -29,11 +30,16 @@ function startGame(gl) {
+       gl_Position=vec4(camera.x*1.40/aspect,camera.y*1.40,depth*1.0003-.12,depth);
+     }`;
+   const fragment = `
++    #ifdef GL_FRAGMENT_PRECISION_HIGH
++    precision highp float;
++    #else
+     precision mediump float;
++    #endif
+     varying vec3 tint,position;
+     varying float depth;
+     uniform vec3 fog;
+-    uniform float time, water, flash, viewModel;
++    uniform float time, water, flash;
++    uniform mediump float viewModel;
+     void main(){
+       vec3 c=tint;
+       float grain=sin(position.x*63.0+sin(position.z*46.0))*sin(position.y*51.0+position.z*43.0)*.023;
+@@ -264,7 +270,12 @@ function startGame(gl) {
+     look.x=event.clientX; look.y=event.clientY;
+   };
+   lookZone.onlostpointercapture=lookZone.onpointercancel=lookZone.onpointerup=event=>{if(look?.id===event.pointerId) look=null;};
+-  cast.onclick=fire;
++  cast.onpointerdown=event=>{
++    if(event.pointerType==='mouse' && event.button!==0) return;
++    event.preventDefault();
++    fire();
++  };
++  cast.onclick=event=>{if(event.detail===0) fire();};
+   function forward() {
+     return [Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];
+   }
+@@ -275,7 +286,7 @@ function startGame(gl) {
+     return distance<10 && distance>.02 && delta.reduce((sum,value,index)=>sum+value*f[index],0)/distance>.94;
+   }
+   function fire() {
+-    if(!active) return;
++    if(!active || now-castAt<.15) return;
+     castAt=now;
+     if(!lit && targetReady()) {
+       lit=true;
+@@ -312,7 +323,8 @@ function startGame(gl) {
+       const ready=targetReady() && !lit;
+       reticle.classList.toggle('ready',ready);
+       cast.classList.toggle('ready',ready);
+-      goal.textContent=lit?'Sunwheel Keep is awake':ready?'Cast at the lantern':'Follow the trail to the bridge';
++      const message=lit?'Sunwheel Keep is awake':ready?'Cast at the lantern':'Follow the trail to the bridge';
++      if(goal.textContent!==message) goal.textContent=message;
+     }
+     const scale=Math.min(devicePixelRatio||1,1.35,1450/Math.max(canvas.clientWidth,1));
+     const w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));
+@@ -329,7 +341,7 @@ function startGame(gl) {
+     gl.uniform3fv(uniform.up,[-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),-Math.cos(yaw)*Math.sin(pitch)]);
+     gl.uniform3fv(uniform.fog,fog);
+     gl.uniform1f(uniform.aspect,w/h);
+-    gl.uniform1f(uniform.time,now);
++    gl.uniform1f(uniform.time,now%(4*Math.PI));
+     draw(landscape);
+     draw(river,0,undefined,1);
+     draw(flame,0,undefined,0,lit?.65:0);
+diff --git a/dist/style.css b/dist/style.css
+index 07342f4..999bb60 100644
+--- a/dist/style.css
++++ b/dist/style.css
+@@ -1 +1 @@
+-*{box-sizing:border-box} [hidden]{display:none!important} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#172629;color:#fff3da;font:16px system-ui;overscroll-behavior:none} #world,#look,#menu{position:absolute;inset:0;width:100%;height:100%} #look,#stick,#cast{touch-action:none;user-select:none;-webkit-user-select:none} #look{cursor:grab} header{position:absolute;left:max(19px,env(safe-area-inset-left));right:max(19px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;pointer-events:none;text-shadow:0 2px 8px #15191b} header button{pointer-events:auto} strong,.brand{font-family:Georgia,serif;letter-spacing:.15em;text-transform:uppercase} button{min-height:44px;min-width:44px;color:inherit;background:#1e2929e8;border:1px solid #ecd29b8c;border-radius:9px;font:600 16px system-ui;padding:9px 17px;cursor:pointer} button:active{background:#9b6e3f} #goal{position:absolute;top:max(65px,calc(env(safe-area-inset-top) + 55px));left:50%;transform:translateX(-50%);padding:8px 14px;background:#1d2729df;border-radius:8px;text-align:center;width:max-content;max-width:70%;pointer-events:none} #goal:empty{display:none} #reticle{position:absolute;top:50%;left:50%;width:8px;height:8px;transform:translate(-50%,-50%);border:1px solid white;border-radius:100%;pointer-events:none} #reticle.ready{background:#ffe29e;box-shadow:0 0 16px #ffd782} #stick,#cast{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;background:#172325a8;border:1px solid #ebd6aaa0} #stick{left:max(24px,env(safe-area-inset-left));display:grid;place-items:center} #stick i{width:30px;height:30px;border:1px solid #eed6ab;border-radius:50%;background:#eed6ab55;pointer-events:none} #cast{right:max(24px,env(safe-area-inset-right));padding:0} #cast.ready{box-shadow:0 0 18px #f2c26c76} #menu{display:grid;place-items:center;background:linear-gradient(90deg,#102020df,#10202040);overflow:auto;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))} section{width:min(100%,480px);padding:clamp(12px,3vw,32px);border:1px solid #e6cb9470;border-radius:13px;background:#142120ed;box-shadow:0 18px 70px #1421219c} .brand{margin:0;color:#e3be7d;font-size:.85rem} h1{font:clamp(28px,6vw,55px) Georgia,serif;margin:.12em 0} p{margin:.7em 0} .hint{font-size:.875rem;color:#e1d9c7} label{display:flex;gap:12px;align-items:center;font-size:.875rem} input{accent-color:#e3be7d;max-width:110px} #play{background:#e0bd7d;color:#192322}
++*{box-sizing:border-box} [hidden]{display:none!important} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#172629;color:#fff3da;font:16px system-ui;overscroll-behavior:none} #world,#look,#menu{position:absolute;inset:0;width:100%;height:100%} #look,#stick,#cast{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent} #look{cursor:grab} header{position:absolute;left:max(19px,env(safe-area-inset-left));right:max(19px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;pointer-events:none;text-shadow:0 2px 8px #15191b} header button{pointer-events:auto} strong,.brand{font-family:Georgia,serif;letter-spacing:.15em;text-transform:uppercase} button{min-height:44px;min-width:44px;color:inherit;background:#1e2929e8;border:1px solid #ecd29b8c;border-radius:9px;font:600 16px system-ui;padding:9px 17px;cursor:pointer} button:active{background:#9b6e3f} #goal{position:absolute;top:max(65px,calc(env(safe-area-inset-top) + 55px));left:50%;transform:translateX(-50%);padding:8px 14px;background:#1d2729df;border-radius:8px;text-align:center;width:max-content;max-width:70%;pointer-events:none} #goal:empty{display:none} #reticle{position:absolute;top:50%;left:50%;width:8px;height:8px;transform:translate(-50%,-50%);border:1px solid white;border-radius:100%;pointer-events:none} #reticle.ready{background:#ffe29e;box-shadow:0 0 16px #ffd782} #stick,#cast{position:absolute;bottom:max(22px,calc(env(safe-area-inset-bottom) + 14px));width:76px;height:76px;border-radius:50%;background:#172325a8;border:1px solid #ebd6aaa0} #stick{left:max(24px,calc(env(safe-area-inset-left) + 12px));display:grid;place-items:center} #stick i{width:30px;height:30px;border:1px solid #eed6ab;border-radius:50%;background:#eed6ab55;pointer-events:none} #cast{right:max(24px,calc(env(safe-area-inset-right) + 12px));padding:0} #cast.ready{box-shadow:0 0 18px #f2c26c76} #menu{display:grid;place-items:center;background:linear-gradient(90deg,#102020df,#10202040);overflow:auto;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))} section{width:min(100%,480px);padding:clamp(12px,3vw,32px);border:1px solid #e6cb9470;border-radius:13px;background:#142120ed;box-shadow:0 18px 70px #1421219c} .brand{margin:0;color:#e3be7d;font-size:.85rem} h1{font:clamp(28px,6vw,55px) Georgia,serif;margin:.12em 0} p{margin:.7em 0} .hint{font-size:.875rem;color:#e1d9c7} label{display:flex;gap:12px;align-items:center;font-size:.875rem} input{accent-color:#e3be7d;max-width:110px} #play{background:#e0bd7d;color:#192322}
