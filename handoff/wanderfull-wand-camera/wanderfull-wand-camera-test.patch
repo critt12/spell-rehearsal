@@ -1,0 +1,157 @@
+diff --git a/dist/wand-test.html b/dist/wand-test.html
+new file mode 100644
+index 0000000..91851ac
+--- /dev/null
++++ b/dist/wand-test.html
+@@ -0,0 +1,34 @@
++<!doctype html>
++<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#172629"><title>Wanderfull · Wand camera test</title><link rel="stylesheet" href="./style.css">
++<style>
++#wt{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:14px;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));overflow:auto}
++#wt canvas{width:100%;max-height:100%;aspect-ratio:4/3;background:#0d1415;border:1px solid #e6cb9470;border-radius:10px;object-fit:contain;align-self:center}
++#wt aside{display:flex;flex-direction:column;gap:10px;font-size:.9rem}
++#wt h1{font-size:1.5rem;margin:0}
++#wt .row{display:flex;gap:8px;flex-wrap:wrap}
++#wt .status{padding:10px;border-radius:9px;background:#1e2929e8;border:1px solid #ecd29b55}
++#wt .status.good{border-color:#9be39b;color:#d9ffd9}
++#wt .status.warn{border-color:#f2c26c}
++#wt .cast{animation:wtflash .5s}
++@keyframes wtflash{from{background:#e0bd7d;color:#192322}}
++#wt video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
++#wt small{color:#cfc6b4}
++@media (orientation:portrait){#wt{grid-template-columns:1fr}}
++</style></head>
++<body>
++<div id="wt">
++<canvas id="view" width="320" height="240" aria-label="Camera view with wand tip marker"></canvas>
++<aside>
++<h1>Wand camera test</h1>
++<small>Checks whether this device's camera can follow a wand's reflective tip. Nothing is recorded or uploaded.</small>
++<div class="row"><button id="start">Start camera</button><button id="flip" disabled>Use rear camera</button><button id="torch" hidden>Torch on</button></div>
++<label>Brightness threshold <input id="thresh" type="range" min="150" max="254" value="225"></label>
++<div id="status" class="status" role="status">Tap Start camera.</div>
++<div id="stats" class="status"><small>Tracked: – · Tip size: – · Camera: –</small></div>
++<small><b>Setup:</b> dim the room. Prop the iPad facing you and put a small light, such as an iPhone flashlight, right beside its front camera. The tip reflects light straight back toward the light source, so the light must sit next to the lens. Stand 1–2 m back and point the wand tip at the camera. <b>Pass:</b> the status stays green while you wave slowly, and a quick flick shows "Cast".</small>
++<a href="./index.html" style="color:#e3be7d">Back to the game</a>
++</aside>
++<video id="cam" playsinline muted autoplay></video>
++</div>
++<script type="module" src="./wand-test.js"></script>
++</body></html>
+diff --git a/dist/wand-test.js b/dist/wand-test.js
+new file mode 100644
+index 0000000..efcfdf0
+--- /dev/null
++++ b/dist/wand-test.js
+@@ -0,0 +1,69 @@
++// Wand camera test: finds a small, very bright spot (a retroreflective wand tip lit by a
++// light beside the lens) in the camera image, follows it, and reports a quick flick as a cast.
++import { createWandTracker } from './wand-tracker.js';
++const $ = id => document.getElementById(id);
++const video = $('cam'), view = $('view'), ctx = view.getContext('2d');
++const status = $('status'), stats = $('stats').firstElementChild;
++const W = 160, H = 120;
++const work = document.createElement('canvas'); work.width = W; work.height = H;
++const wctx = work.getContext('2d', { willReadFrequently: true });
++let stream = null, facing = 'user', torchOn = false, running = false;
++const tracker = createWandTracker(W, H);
++const trail = [];
++
++async function start() {
++  stop();
++  if (!navigator.mediaDevices?.getUserMedia) { say('This browser cannot open the camera here. It needs Safari over https.', 'warn'); return; }
++  try {
++    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
++  } catch (e) { say('Camera unavailable: ' + (e.name === 'NotAllowedError' ? 'permission was declined.' : e.message), 'warn'); return; }
++  video.srcObject = stream;
++  await video.play().catch(() => {});
++  const track = stream.getVideoTracks()[0];
++  const caps = track.getCapabilities?.() || {};
++  $('torch').hidden = !caps.torch;
++  $('flip').disabled = false;
++  $('flip').textContent = facing === 'user' ? 'Use rear camera' : 'Use front camera';
++  $('start').textContent = 'Restart camera';
++  running = true;
++  say('Looking for the wand tip…');
++  loop();
++}
++function stop() { running = false; stream?.getTracks().forEach(t => t.stop()); stream = null; torchOn = false; $('torch').textContent = 'Torch on'; }
++function say(text, cls = '') { status.textContent = text; status.className = 'status ' + cls; }
++async function toggleTorch() {
++  const track = stream?.getVideoTracks()[0]; if (!track) return;
++  try { await track.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; $('torch').textContent = torchOn ? 'Torch off' : 'Torch on'; }
++  catch { say('This camera does not allow torch control from the browser.', 'warn'); }
++}
++function loop() {
++  if (!running) return;
++  if (video.readyState >= 2) {
++    const mirror = facing === 'user';
++    wctx.save(); if (mirror) { wctx.translate(W, 0); wctx.scale(-1, 1); }
++    wctx.drawImage(video, 0, 0, W, H); wctx.restore();
++    const img = wctx.getImageData(0, 0, W, H);
++    const r = tracker.update(img.data, performance.now(), Number($('thresh').value));
++    ctx.drawImage(work, 0, 0, view.width, view.height);
++    const sx = view.width / W, sy = view.height / H;
++    if (r.tip) { trail.push([r.tip.x * sx, r.tip.y * sy]); if (trail.length > 24) trail.shift(); }
++    else if (trail.length) trail.shift();
++    ctx.strokeStyle = '#ffd782'; ctx.lineWidth = 3; ctx.beginPath();
++    trail.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
++    if (r.tip) { ctx.beginPath(); ctx.arc(r.tip.x * sx, r.tip.y * sy, 10, 0, 7); ctx.strokeStyle = '#9be39b'; ctx.stroke(); }
++    if (r.cast) { say('Cast!', 'good cast'); navigator.vibrate?.(60); }
++    else if (!status.classList.contains('cast') || performance.now() - r.lastCast > 700) {
++      if (r.reason === 'large') say('A bright area is too large to be a wand tip (a lamp or window?). Turn it away or raise the threshold.', 'warn');
++      else if (r.trackedRatio > .8) say('Wand tip found. Flick the wand to test a cast.', 'good');
++      else if (r.trackedRatio > .3) say('Tip found intermittently. Move the light closer to the camera lens or dim the room.', 'warn');
++      else say('Looking for the wand tip…');
++    }
++    stats.textContent = `Tracked: ${Math.round(r.trackedRatio * 100)}% · Tip size: ${r.tip ? r.tip.size + ' px' : '–'} · Camera: ${video.videoWidth}×${video.videoHeight} ${facing}`;
++  }
++  (video.requestVideoFrameCallback ? video.requestVideoFrameCallback(loop) : requestAnimationFrame(loop));
++}
++$('start').onclick = start;
++$('flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; start(); };
++$('torch').onclick = toggleTorch;
++document.addEventListener('visibilitychange', () => { if (document.hidden && running) { stop(); say('Camera paused. Tap Restart camera.'); $('start').textContent = 'Restart camera'; } });
++window.__wandTest = { tracker };
+diff --git a/dist/wand-tracker.js b/dist/wand-tracker.js
+new file mode 100644
+index 0000000..67a20dc
+--- /dev/null
++++ b/dist/wand-tracker.js
+@@ -0,0 +1,36 @@
++// Bright-spot tracker shared by the wand test page (and later the game).
++// Input: RGBA pixels at a small resolution. Output: tip position, tracking ratio, and flick casts.
++export function createWandTracker(W, H) {
++  const history = [];          // recent {t, x, y} tip samples
++  const seen = [];             // recent {t, found}
++  let lastCast = -1e9;
++  const maxBlob = Math.round(W * H * 0.012);   // bigger than ~1% of the frame is a lamp, not a tip
++  function update(px, t, threshold) {
++    let max = 0;
++    for (let i = 0; i < px.length; i += 4) { const l = (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10; if (l > max) max = l; }
++    const cut = Math.max(threshold, max - 18);
++    let n = 0, sx = 0, sy = 0;
++    if (max >= threshold) {
++      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
++        const l = (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10;
++        if (l >= cut) { n++; sx += x; sy += y; }
++      }
++    }
++    let tip = null, reason = n ? '' : 'none';
++    if (n > maxBlob) reason = 'large';
++    else if (n) tip = { x: sx / n, y: sy / n, size: n };
++    seen.push({ t, found: !!tip }); while (seen.length && t - seen[0].t > 2000) seen.shift();
++    const trackedRatio = seen.filter(s => s.found).length / Math.max(1, seen.length);
++    let cast = false;
++    if (tip) {
++      history.push({ t, x: tip.x, y: tip.y });
++      while (history.length && t - history[0].t > 350) history.shift();
++      // A flick: the tip travels at least a third of the frame width within 350 ms.
++      let span = 0;
++      for (const h of history) span = Math.max(span, Math.hypot(h.x - tip.x, h.y - tip.y));
++      if (span > W / 3 && t - lastCast > 700) { cast = true; lastCast = t; history.length = 0; }
++    } else if (history.length && t - history[history.length - 1].t > 200) history.length = 0;
++    return { tip, trackedRatio, cast, reason, lastCast };
++  }
++  return { update };
++}
