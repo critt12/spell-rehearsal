@@ -108,6 +108,7 @@ canvas#c{position:fixed;inset:0;display:block}
 <script>
 {
 'use strict';
+const VER='v3';
 const $=id=>document.getElementById(id);
 const cv=$('c'), ctx=cv.getContext('2d');
 const TAU=Math.PI*2;
@@ -283,7 +284,7 @@ async function camStart(){
   camStop();
   if(!window.isSecureContext){T.err='Camera needs a secure page. Open https://critt12.github.io/wand-play/ in Safari.';showNote(T.err,12);return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){T.err='No camera in this browser. Open the page in Safari itself (not inside another app).';showNote(T.err,12);return;}
-  showNote('Starting camera…',3);
+  showNote('Starting camera… ('+VER+')',3);
   let st=null;
   try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing,width:{ideal:640},height:{ideal:480}}});}
   catch(e){try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:true});}catch(e2){
@@ -718,7 +719,7 @@ let wake=null;
 async function getWake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){getWake();if(A.c)A.c.resume();if(started&&S.useCam&&!T.on)camStart();}else if(A.c)A.c.suspend();});
 
-$('go').addEventListener('click',()=>{audioInit();getWake();const de=document.documentElement;try{(de.requestFullscreen||de.webkitRequestFullscreen||function(){}).call(de);}catch(e){}
+$('go').addEventListener('click',()=>{audioInit();getWake();
   $('start').style.display='none';started=true;sessionT=0;lastAct=time;if(S.useCam)camStart();say(' ');goScene(S.mode==='letters'?'letters':0,true);sfx.fanfare();});
 
 /* grown-up gate: hold 1.5 s */
@@ -752,17 +753,28 @@ function fmtT(s){s=Math.max(0,s|0);return `${(s/60)|0}:${String(s%60).padStart(2
 function fire(g,w){w.cool=NOW+900;w.hist.length=0;w.pend=null;lastGesture=g.type;gestFlash=1.2;emit(g.x,g.y,14,{hue:50,smin:10,smax:30});scene.cast(g,w);}
 /* ---------- main loop ---------- */
 let sessionT=0,lastF=performance.now(),slowT=0,ema=16;
+let lastFrameAt=0,errN=0,lastErr='';
+function showErr(where,e){errN++;const m=where+': '+((e&&(e.message||e.name))||e);if(m!==lastErr){lastErr=m;console.error(m,e);}showNote('Oops ('+VER+') '+m,20);}
+window.addEventListener('error',e=>showErr('page',e.error||e.message));
+window.addEventListener('unhandledrejection',e=>showErr('async',e.reason));
 function frame(){
-  requestAnimationFrame(frame);NOW=performance.now();let dtms=NOW-lastF;lastF=NOW;const dt=Math.min(0.05,dtms/1000);
+  if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;frame();});lastFrameAt=performance.now();
+  try{frameBody();}catch(e){showErr('loop',e);}
+}
+let rafPending=false;
+// backup: if the browser stops animation frames, keep the game alive with a timer
+setInterval(()=>{if(performance.now()-lastFrameAt>400){rafPending=false;frame();}},250);
+function frameBody(){
+  NOW=performance.now();let dtms=NOW-lastF;lastF=NOW;const dt=Math.min(0.05,dtms/1000);
   ema=ema*0.95+dtms*0.05;if(ema>40&&DPR>1){slowT+=dt;if(slowT>2){DPR=1;resize();slowT=0;}}else slowT=0;
   // camera
-  camProcess();if(T.on&&!T.total&&T.startAt&&NOW-T.startAt>4000){T.startAt=0;showNote('Camera is on but gives no picture. Close other camera apps, then reload the page.',12);}
+  try{camProcess();}catch(e){T.camErrN=(T.camErrN||0)+1;if(T.camErrN<3)showErr('camera',e);}if(T.on&&!T.total&&T.startAt&&NOW-T.startAt>4000){T.startAt=0;showNote('Camera is on but gives no picture. Close other camera apps, then reload the page.',12);}
   if(T.on&&T.total>0&&T.startAt&&NOW-T.startAt<8000&&!T.okShown){T.okShown=true;showNote('Camera on. Point the wand at the iPad.',3);}
   if(noteT&&NOW>noteT){noteT=0;$('note').style.display='none';}
   if(NOW-T.fpsT>1000){T.fps=T.frames*1000/(NOW-T.fpsT);T.frames=0;T.fpsT=NOW;}
   if(T.fresh){const p=camToScreen(T.res);if(!camWand.active){camWand.fx.reset();camWand.fy.reset();}wandSeen(camWand,camWand.fx.f(p.x,NOW),camWand.fy.f(p.y,NOW));}
   if(camWand.active&&NOW-camWand.last>320)camWand.active=false;
-  if(!$('panel').hidden){drawThumb($('thumb'),S.mirror&&S.facing==='user');$('camStat').textContent=T.err||(T.on?`Camera on, ${T.fps|0} fps. Bright: ${(T.bright*100).toFixed(2)}% of picture. Tip: ${T.res&&camWand.active?'seen ('+T.res.n+' px)':'not seen'}. Red = tracked, blue = ignored.`:'Camera off');$('timeLeft').textContent=S.timer?`Play time used ${fmtT(sessionT)} of ${S.timer}:00.`:`Play time used ${fmtT(sessionT)}.`;}
+  if(!$('panel').hidden){drawThumb($('thumb'),S.mirror&&S.facing==='user');$('camStat').textContent=VER+' · '+(lastErr?'Last error: '+lastErr+' · ':'')+(T.err||(T.on?`Camera on, ${T.fps|0} fps. Bright: ${(T.bright*100).toFixed(2)}% of picture. Tip: ${T.res&&camWand.active?'seen ('+T.res.n+' px)':'not seen'}. Red = tracked, blue = ignored.`:'Camera off'));$('timeLeft').textContent=S.timer?`Play time used ${fmtT(sessionT)} of ${S.timer}:00.`:`Play time used ${fmtT(sessionT)}.`;}
   if(!started){time+=dt;if(!scene)setScene(bubbles);scene.update(dt);scene.draw();drawP();updP(dt);return;}
   if(!paused){
     time+=dt;sessionT+=dt;
@@ -781,7 +793,7 @@ function frame(){
   if(gearT>=0){gearT+=dt;gear.style.setProperty('--p',Math.min(1,gearT/1.5));if(gearT>=1.5){gearT=-1;gear.style.setProperty('--p',0);openPanel();}}
 }
 addEventListener('resize',resize);
-resize();setScene(bubbles);requestAnimationFrame(frame);
+resize();setScene(bubbles);frame();
 window.__wp={letters,LET,S,T,camWand,get scene(){return scene},get sceneIdx(){return sceneIdx},goScene,get lastGesture(){return lastGesture},detect,makeWand};
 }
 </script>
