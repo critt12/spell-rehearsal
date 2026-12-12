@@ -74,6 +74,9 @@ canvas#c{position:fixed;inset:0;display:block}
   <div class="stat" id="camStat">Camera off</div>
   <label><input type="checkbox" id="useCam"> Use the wand camera</label>
   <button id="camRestart">Restart camera</button>
+  <label>Who is playing <select id="player"><option value="little">Little kid (2–3): biggest paths, easiest moves</option><option value="both">Kid + grown-up together</option><option value="big">Grown-up: tighter paths, bigger moves</option></select></label>
+  <label><input type="checkbox" id="ai"> AI helper: sees hands, finds the wand faster, bare hands can play</label>
+  <label><input type="checkbox" id="autoThr"> Auto-tune brightness (learns how bright the wand tip is)</label>
   <label><input type="checkbox" id="glow"> Screen light (white frame lights up the wand tip, best within 1–2 m)</label>
   <label><input type="checkbox" id="torch"> iPhone back camera: turn on flashlight (best way to light the wand)</label>
   <div class="stat">Tips: put a light right beside the camera (selfie ring light around it is best). Turn off Center Stage in Control Center. Dim lamps behind him.</div>
@@ -96,7 +99,8 @@ canvas#c{position:fixed;inset:0;display:block}
    <li>Dim the room. Bright lamps and windows behind the player confuse the camera; use "Ignore lights" for any that stay.</li>
    <li>Put the iPhone flashlight (or any small light) touching the edge of the iPad, right next to the front camera, pointing at the player.</li>
    <li>Play 1 to 2.5 m from the iPad. The tip glows only when it points at the iPad, so point and wave toward the screen.</li>
-   <li>Your finger on the screen is a second wand (blue sparkles), so you can play together.</li>
+   <li>AI helper: a bare hand in front of the camera is a pointer too (✋). Little kids can play without the wand, and the grown-up keeps the wand. It runs on the iPad; no video leaves it. First start downloads 23 MB.</li>
+    <li>Your finger on the screen is a second wand (blue sparkles), so you can play together.</li>
    <li>Lock the iPad to this game: Settings, Accessibility, Guided Access, then triple-click the top button while playing.</li>
   </ul>
   <h3>Moves</h3>
@@ -115,7 +119,7 @@ canvas#c{position:fixed;inset:0;display:block}
 <script>
 {
 'use strict';
-const VER='v7';
+const VER='v8';
 const $=id=>document.getElementById(id);
 const cv=$('c'), ctx=cv.getContext('2d');
 const TAU=Math.PI*2;
@@ -126,7 +130,7 @@ let time=0, NOW=performance.now(), started=false, paused=false;
 
 /* ---------- settings ---------- */
 const STORE='wanderfull-wandplay-v1';
-const S=Object.assign({thr:205,reach:1.7,mirror:true,facing:'user',useCam:true,vol:0.8,music:true,timer:30,test:false,stars:0,friends:0,mode:'letters',letter:0,lettersDone:0,ease:'easy',speech:true,torch:true,glow:false},(()=>{try{return JSON.parse(localStorage.getItem(STORE))||{}}catch(e){return {}}})());
+const S=Object.assign({thr:205,reach:1.7,mirror:true,facing:'user',useCam:true,vol:0.8,music:true,timer:30,test:false,stars:0,friends:0,mode:'letters',letter:0,lettersDone:0,ease:'easy',speech:true,torch:true,glow:false,ai:true,autoThr:true,player:'both'},(()=>{try{return JSON.parse(localStorage.getItem(STORE))||{}}catch(e){return {}}})());
 let saveT=0;
 if((S.ver|0)<7){S.ver=7;S.thr=205;}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S))}catch(e){}}
@@ -240,7 +244,8 @@ function makeWand(src,hue){return {src,hue,x:W/2,y:H/2,lx:W/2,ly:H/2,active:fals
 const camWand=makeWand('cam',48);
 const touchWands=new Map();
 function wandSeen(w,x,y){if(!w.active){w.lx=x;w.ly=y;w.hist.length=0;}w.x=x;w.y=y;w.active=true;w.last=NOW;w.hist.push({x,y,t:NOW});if(w.hist.length>240)w.hist.shift();}
-function allWands(){const a=[];if(camWand.active)a.push(camWand);touchWands.forEach(w=>{if(w.active)a.push(w)});return a;}
+const handWands=[makeWand('hand',300),makeWand('hand',160)];
+function allWands(){const a=[];if(camWand.active)a.push(camWand);for(const w of handWands)if(w.active)a.push(w);touchWands.forEach(w=>{if(w.active)a.push(w)});return a;}
 function mainWand(){if(camWand.active)return camWand;for(const w of touchWands.values())if(w.active)return w;return null;}
 
 /* ---------- gestures ---------- */
@@ -256,7 +261,7 @@ function detect(w){
   const bw=maxx-minx,bh=maxy-miny,cx=(minx+maxx)/2,cy=(miny+maxy)/2,last=pts[pts.length-1];
   // circle: total turning
   let turn=0;for(let i=2;i<pts.length;i++){const a1=Math.atan2(pts[i-1].y-pts[i-2].y,pts[i-1].x-pts[i-2].x),a2=Math.atan2(pts[i].y-pts[i-1].y,pts[i].x-pts[i-1].x);let d=a2-a1;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;turn+=d;}
-  if(Math.abs(turn)>Math.PI*1.55&&bw>0.09*S0&&bh>0.09*S0&&Math.min(bw,bh)/Math.max(bw,bh)>0.3){w.pend=null;return {type:'circle',x:cx,y:cy,r:(bw+bh)/4};}
+  const big=S.player==='big'&&w.src!=='hand';if(Math.abs(turn)>Math.PI*(big?1.75:w.src==='hand'?1.35:1.55)&&bw>(big?0.12:0.08)*S0&&bh>(big?0.12:0.08)*S0&&Math.min(bw,bh)/Math.max(bw,bh)>0.3){w.pend=null;return {type:'circle',x:cx,y:cy,r:(bw+bh)/4};}
   // wave: horizontal reversals in the last 1.8 s
   const wp=pts.filter(p=>NOW-p.t<1800);if(wp.length<4)return pendCheck(w);let wminx=1e9,wmaxx=-1e9,wminy=1e9,wmaxy=-1e9;for(const p of wp){if(p.x<wminx)wminx=p.x;if(p.x>wmaxx)wmaxx=p.x;if(p.y<wminy)wminy=p.y;if(p.y>wmaxy)wmaxy=p.y;}
   let rev=0,dir=0,ext=wp[0].x;const th=0.05*S0;
@@ -355,21 +360,27 @@ function camProcess(){
       if(y>0&&bm[k-w]&&!lab[k-w]){lab[k-w]=id;st[sp++]=k-w;}if(y<h-1&&bm[k+w]&&!lab[k+w]){lab[k+w]=id;st[sp++]=k+w;}}
     if(n>400)continue;const bw=x1-x0+1,bh=y1-y0+1,asp=Math.max(bw,bh)/Math.min(bw,bh),fill=n/(bw*bh);
     if(asp>8||(asp>2.5&&fill<0.25))continue;            // allow motion streaks, reject thin lines/edges
-    blobs.push({x:sx/n+0.5,y:sy/n+0.5,n,asp});}
+    {const m=4,ax0=Math.max(0,x0-m),ay0=Math.max(0,y0-m),ax1=Math.min(w,x1+1+m),ay1=Math.min(h,y1+1+m);
+      const box=(a,b,c,e)=>{const ar=(c-a)*(e-b);return ar>0?(ii[e*W1+c]-ii[b*W1+c]-ii[e*W1+a]+ii[b*W1+a])/ar:0;};
+      // real tip: darker on every side (top, bottom, left, right strips); edges of white clothes fail on one side
+      const side=Math.max(box(ax0,ay0,ax1,y0),box(ax0,y1+1,ax1,ay1),box(ax0,y0,x0,y1+1),box(x1+1,y0,ax1,y1+1));
+      if(pk-side<55)continue;}
+    blobs.push({x:sx/n+0.5,y:sy/n+0.5,n,asp,pk});}
   T.nBlobs=blobs.length;
   // tracker: alpha-beta with gated search; new tracks need 3 consistent frames
   let meas=null;const tk=T.trk;
-  if(tk){const px=tk.x+tk.vx,py=tk.y+tk.vy,sp=Math.hypot(tk.vx,tk.vy),gate=Math.min(120,24+1.5*sp)*Math.pow(1.5,tk.miss);let bd=1e9;
+  if(tk){const kf=Math.max(1,Math.min(10,(NOW-(tk.t||NOW-33))/33));tk.t=NOW;const px=tk.x+tk.vx*kf,py=tk.y+tk.vy*kf,sp=Math.hypot(tk.vx,tk.vy)*kf,gate=Math.min(160,24+1.5*sp)*Math.pow(1.5,tk.miss);let bd=1e9;
     for(const b of blobs){const dd=Math.hypot(b.x-px,b.y-py);if(dd<gate){const sc=dd-Math.min(b.n,30)*0.3;if(sc<bd){bd=sc;meas=b;}}}
-    if(meas){const rx=meas.x-px,ry=meas.y-py;tk.x=px+0.85*rx;tk.y=py+0.85*ry;tk.vx+=0.4*rx;tk.vy+=0.4*ry;tk.miss=0;tk.n=meas.n;}
+    if(meas){T.tipPk=T.tipPk?T.tipPk*0.9+meas.pk*0.1:meas.pk;const rx=meas.x-px,ry=meas.y-py;tk.x=px+0.85*rx;tk.y=py+0.85*ry;tk.vx+=0.4*rx/kf;tk.vy+=0.4*ry/kf;tk.miss=0;tk.n=meas.n;}
     else{tk.miss++;tk.vx*=0.7;tk.vy*=0.7;tk.x+=tk.vx;tk.y+=tk.vy;if(tk.miss>5)T.trk=null;}}
   if(!T.trk&&T.bgN>5){// acquisition: prefer small round blobs; must persist (moving or not) for 3 frames
     const acq=T.acq,next=[];
     for(const b of blobs){let prev=null,pd=40;for(const a of acq){const dd=Math.hypot(a.x-b.x,a.y-b.y);if(dd<pd){pd=dd;prev=a;}}
       next.push({x:b.x,y:b.y,n:b.n,c:prev?prev.c+1:1,vx:prev?b.x-prev.x:0,vy:prev?b.y-prev.y:0});}
     T.acq=next.slice(0,40);let best=null,bs=-1e9;
-    for(const a of T.acq){if(a.c<3)continue;const sc=(a.n<=30?a.n:30-(a.n-30)*0.3)+Math.min(20,Math.hypot(a.vx,a.vy)*2);if(sc>bs){bs=sc;best=a;}}
-    if(best){T.trk={x:best.x,y:best.y,vx:best.vx,vy:best.vy,miss:0,n:best.n};meas=best;T.acq=[];}}
+    const hp=aiHandPrior();
+    for(const a of T.acq){const hn=hp?hp(a.x/w,a.y/h):0;if(hn<0||a.n<2)continue;if(a.c<(hn>0?2:3))continue;const sc=(a.n<=30?a.n:30-(a.n-30)*0.3)+Math.min(20,Math.hypot(a.vx,a.vy)*2)+hn*25;if(sc>bs){bs=sc;best=a;}}
+    if(best){T.trk={x:best.x,y:best.y,vx:best.vx,vy:best.vy,miss:0,n:best.n,t:NOW};meas=best;T.acq=[];}}
   if(meas&&T.trk){T.res={x:T.trk.x/w,y:T.trk.y/h,n:T.trk.n};T.fresh=true;}
   T.frames++;T.total=(T.total||0)+1;
 }
@@ -387,7 +398,66 @@ function silhouette(d){
     let c=sil[i]>3?1:0;if(x>0&&x<w-1&&y>0&&y<T.h-1)c=((sil[i]>3)+(sil[i-1]>3)+(sil[i+1]>3)+(sil[i-w]>3)+(sil[i+w]>3))>=3?1:0;
     const v=c?255:110;o[j]=v;o[j+1]=v;o[j+2]=c?255:118;o[j+3]=255;}
   silX.putImageData(silImg,0,0);
+  if(S.ai&&NOW-AI.t<Math.max(400,AI.ms*2+200))for(const hd of AI.hands){silX.fillStyle='#4fc3ff';for(const q of hd.L){const x=(mir?1-q.x:q.x)*w,y=q.y*T.h;silX.fillRect(x-2,y-2,4,4);}}
   if(T.res&&camWand.active){const x=(mir?1-T.res.x:T.res.x)*w,y=T.res.y*T.h;silX.fillStyle='#ffd23d';silX.strokeStyle='#ff3b6b';silX.lineWidth=2;silX.beginPath();silX.arc(x,y,9,0,Math.PI*2);silX.fill();silX.stroke();}
+}
+/* ---------- AI helper: hand tracking (MediaPipe, runs on the iPad, nothing leaves it) ---------- */
+const AI={st:'off',lm:null,hands:[],t:0,last:0,ms:0,gap:70,dev:'',err:'',runs:0};
+function aiInit(){
+  if(AI.st!=='off'&&AI.st!=='fail')return;AI.st='loading';AI.err='';
+  try{
+    const base=new URL('./ai/',location.href).href;const wk=new Worker(base+'worker.mjs',{type:'module'});AI.wk=wk;
+    wk.onerror=e=>{AI.st='fail';AI.err='worker: '+(e.message||'failed');};
+    wk.onmessage=e=>{const m=e.data;
+      if(m.ready){AI.st='on';AI.dev=m.dev;return;}
+      if(m.fail){AI.st='fail';AI.err=m.fail;wk.terminate();return;}
+      if(m.err){AI.err=m.err;}
+      if(m.hands){AI.busy=false;AI.ms=AI.ms?AI.ms*0.8+m.ms*0.2:m.ms;AI.runs++;AI.hands=m.hands.map(handInfo);AI.t=performance.now();}};
+    wk.postMessage({init:true,base});
+  }catch(e){AI.st='fail';AI.err=(e&&e.message)||String(e);}
+}
+function handInfo(L){
+  const P=i=>({x:L[i][0],y:L[i][1]});let cx=0,cy=0;for(const i of [0,5,9,13,17]){cx+=L[i][0];cy+=L[i][1];}cx/=5;cy/=5;
+  const size=Math.hypot(L[0][0]-L[9][0],L[0][1]-L[9][1])||0.05;
+  const idxOut=Math.hypot(L[8][0]-L[0][0],L[8][1]-L[0][1])>1.7*size&&Math.hypot(L[12][0]-L[0][0],L[12][1]-L[0][1])<1.5*size;   // pointing finger
+  return {cx,cy,size,pt:idxOut?P(8):{x:cx,y:cy},L:L.map(q=>({x:q[0],y:q[1]}))};
+}
+function aiStep(){
+  if(!S.ai){if(AI.hands.length)AI.hands=[];return;}
+  if(AI.st==='off'&&T.on&&T.total>10)aiInit();
+  if(AI.busy&&NOW-AI.sent>2000)AI.busy=false;
+  if(AI.st!=='on'||!T.on||!T.data||AI.busy)return;
+  const handPlaying=handWands.some(w=>w.active);
+  const gap=camWand.active&&!handPlaying?400:Math.max(50,AI.ms*0.5);
+  if(NOW-AI.last<gap)return;
+  AI.last=NOW;AI.busy=true;AI.sent=NOW;
+  createImageBitmap(T.pc).then(bm=>{AI.wk.postMessage({frame:bm,ts:Math.round(performance.now())},[bm]);}).catch(e=>{AI.busy=false;AI.err='frame: '+((e&&e.message)||e);});
+}
+// prior for a bright spot at normalized camera coords: >0 near a hand (likely the wand), -1 far from all hands, 0 = no info
+function aiHandPrior(){
+  if(!S.ai||!AI.hands.length||NOW-AI.t>Math.max(400,AI.ms*2+200))return null;
+  return (x,y)=>{let best=-1;for(const hd of AI.hands){const d=Math.hypot(x-hd.cx,(y-hd.cy)*0.75);const R=Math.max(0.12,hd.size*6);if(d<R)best=Math.max(best,1-d/R);}return best<0?-1:best;};
+}
+// hands become pointers when they are not holding the tracked wand (kids play with a bare hand, or when the tip is lost)
+function aiHands(){
+  const life=Math.max(350,AI.ms*2+150);const fresh=S.ai&&AI.hands.length&&NOW-AI.t<life;const used=[false,false];
+  if(fresh&&AI.t!==AI.fed){AI.fed=AI.t;
+    const tip=camWand.active&&T.res?T.res:null;
+    const list=AI.hands.filter(hd=>!(tip&&Math.hypot(tip.x-hd.cx,(tip.y-hd.cy)*0.75)<Math.max(0.12,hd.size*6)));
+    // keep hand wands matched to the nearest hand
+    for(const hd of list.slice(0,2)){const p=camToScreen(hd.pt);let k=-1,bd=1e9;for(let i=0;i<2;i++){if(used[i])continue;const w=handWands[i];const dd=w.active?dist(w.x,w.y,p.x,p.y):1e6+i;if(dd<bd){bd=dd;k=i;}}
+      used[k]=true;const w=handWands[k];if(!w.active){w.fx.reset();w.fy.reset();}wandSeen(w,w.fx.f(p.x,NOW),w.fy.f(p.y,NOW));}
+  }
+  for(const w of handWands)if(w.active&&NOW-w.last>life)w.active=false;
+}
+// self-tuning brightness: follow the tip's real brightness, back off when the room is full of bright spots
+function autoThr(dt){
+  if(!S.autoThr||!T.on)return;T.atT=(T.atT||0)+dt;if(T.atT<0.5)return;T.atT=0;
+  const tracking=T.trk&&camWand.active;let t=S.thr;
+  if(tracking&&T.tipPk)t+=Math.max(-3,Math.min(3,(T.tipPk-28)-t));
+  else if((T.nBlobs|0)>6)t+=2;
+  else if(NOW-camWand.last>4000&&(AI.hands.length||T.bright<0.002))t-=1.5;
+  t=Math.round(Math.max(170,Math.min(250,t)));if(t!==S.thr){S.thr=t;saveT=1;const el=$('thr');if(el){el.value=t;const v=$('thrV');if(v)v.textContent=t;}}
 }
 function camToScreen(r){let nx=r.x,ny=r.y;if(S.mirror&&S.facing==='user')nx=1-nx;const k=S.reach;nx=0.5+(nx-0.5)*k;ny=0.5+(ny-0.5)*k;return {x:clamp(nx,0,1)*W,y:clamp(ny,0,1)*H};}
 function ignoreNow(){for(let y=0;y<T.h;y++)for(let x=0;x<T.w;x++){if(!T.raw[y*T.w+x])continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<T.w&&yy<T.h)T.mask[yy*T.w+xx]=1;}}}
@@ -689,7 +759,7 @@ const letters={root:1,goal:1e9,
   layout(keep){const d=this.d,lh=Math.min(H*0.6,W*0.62/d.w),lw=d.w*lh;this.box={x:(W-lw)/2,y:H*0.2,h:lh};
     const old=keep;this.strokes=d.s.map((s,k)=>{const pts=resample(s.map(p=>[this.box.x+p[0]*lh,this.box.y+p[1]*lh]),1.1*U);const f=old&&old[k]?old[k].prog/Math.max(1,old[k].pts.length-1):0;return {pts,prog:Math.round(f*(pts.length-1))};});},
   resize(){if(this.d)this.layout(this.strokes);},
-  tol(){return (S.ease==='easy'?13:9)*U;},
+  tol(){return (S.player==='little'?16:S.ease==='easy'?13:S.player==='big'?8:9)*U;},
   star(){const s=this.strokes[this.si];if(!s)return null;const p=s.pts[s.prog];return {x:p[0],y:p[1]};},
   update(dt){this.t+=dt;
     if(this.state==='trace'){this.idle+=dt;
@@ -698,7 +768,7 @@ const letters={root:1,goal:1e9,
     }else{for(const it of this.items){it.vy+=40*U*dt;it.x+=it.vx*dt;it.y+=it.vy*dt;it.rot+=it.vr*dt;if(it.y>H-it.r-SA.b){it.y=H-it.r-SA.b;it.vy=-Math.abs(it.vy)*0.82-8*U;}if(it.x<it.r){it.x=it.r;it.vx=Math.abs(it.vx);}if(it.x>W-it.r){it.x=W-it.r;it.vx=-Math.abs(it.vx);}it.near=Math.max(0,it.near-dt*3);}
       if(this.t>8||(this.t>3&&!this.items.length))this.next();}},
   next(){S.letter=(this.i+1)%26;S.lettersDone=(S.lettersDone||0)+1;saveT=1;
-    if(S.mode==='letters'&&S.lettersDone%3===0){goScene(breakIdx);breakIdx=(breakIdx+1)%ROT_N;return;}
+    if(S.mode==='letters'&&S.lettersDone%(S.player==='little'?2:S.player==='big'?4:3)===0){goScene(breakIdx);breakIdx=(breakIdx+1)%ROT_N;return;}
     this.i=S.letter;this.state='swap';this.t=0;sfx.whoosh();this.setup(true);},
   hover(w){if(this.state==='trace'){const s=this.strokes[this.si];if(!s)return;const tol=this.tol(),look=Math.round(16*U/(1.1*U));let best=-1;
       // Move the star to the path point nearest the wand, only forward, and only while the wand moves the way the stroke goes.
@@ -766,7 +836,7 @@ function updHelper(dt){if(!helper.on){if(started&&!paused&&!trans&&time-lastAct>
 function drawHelper(){if(!helper.on)return;const a=Math.min(1,helper.t*3,(2.4-helper.t)*3);ctx.globalAlpha=Math.max(0,a);ctx.globalCompositeOperation='lighter';ctx.fillStyle='rgba(120,200,255,.5)';ctx.beginPath();ctx.arc(helper.x,helper.y,5*U,0,TAU);ctx.fill();ctx.globalCompositeOperation='source-over';ctx.fillStyle='#e8f6ff';ctx.beginPath();ctx.arc(helper.x,helper.y,3*U,0,TAU);ctx.fill();face(helper.x,helper.y,3*U,'happy',5);ctx.globalAlpha=1;}
 
 /* ---------- wand cursor ---------- */
-function drawWands(){const list=[camWand,...touchWands.values()];for(const w of list){w.alpha+=((w.active?1:0)-w.alpha)*0.25;if(w.alpha<0.02)continue;const r=(3.2+Math.sin(time*8)*0.4)*U;ctx.globalAlpha=w.alpha;ctx.globalCompositeOperation='lighter';ctx.fillStyle=`hsla(${w.hue},100%,60%,.45)`;ctx.beginPath();ctx.arc(w.x,w.y,r*2,0,TAU);ctx.fill();ctx.globalCompositeOperation='source-over';ctx.fillStyle=`hsl(${w.hue},100%,85%)`;starPath(w.x,w.y,r,time*2);ctx.fill();ctx.globalAlpha=1;}}
+function drawWands(){const list=[camWand,...handWands,...touchWands.values()];for(const w of list){if(w.src==='hand'){w.alpha+=((w.active?1:0)-w.alpha)*0.25;if(w.alpha<0.02)continue;const r=(4+Math.sin(time*7)*0.4)*U;ctx.globalAlpha=w.alpha;ctx.globalCompositeOperation='lighter';ctx.fillStyle=`hsla(${w.hue},100%,60%,.4)`;ctx.beginPath();ctx.arc(w.x,w.y,r*1.8,0,TAU);ctx.fill();ctx.globalCompositeOperation='source-over';ctx.font=`${r*2|0}px ${EMOJI_FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✋',w.x,w.y);ctx.textAlign='start';ctx.textBaseline='alphabetic';ctx.globalAlpha=1;continue;}w.alpha+=((w.active?1:0)-w.alpha)*0.25;if(w.alpha<0.02)continue;const r=(3.2+Math.sin(time*8)*0.4)*U;ctx.globalAlpha=w.alpha;ctx.globalCompositeOperation='lighter';ctx.fillStyle=`hsla(${w.hue},100%,60%,.45)`;ctx.beginPath();ctx.arc(w.x,w.y,r*2,0,TAU);ctx.fill();ctx.globalCompositeOperation='source-over';ctx.fillStyle=`hsl(${w.hue},100%,85%)`;starPath(w.x,w.y,r,time*2);ctx.fill();ctx.globalAlpha=1;}}
 
 /* ---------- test overlay ---------- */
 const tcv=document.createElement('canvas');tcv.width=160;tcv.height=120;
@@ -808,7 +878,7 @@ function bindCheckLate(id,key){const el=$(id);el.checked=!!S[key];el.onchange=()
 function bindRange(id,key,fmt,after){const el=$(id),v=$(id+'V');el.value=S[key];const show=()=>{if(v)v.textContent=fmt(S[key]);};show();el.oninput=()=>{S[key]=+el.value;show();save();after&&after();};}
 bindRange('thr','thr',x=>x);bindRange('reach','reach',x=>x.toFixed(1)+'×');bindRange('vol','vol',x=>Math.round(x*100)+'%',()=>{if(A.m)A.m.gain.value=S.vol;});
 function bindCheck(id,key,after){const el=$(id);el.checked=!!S[key];el.onchange=()=>{S[key]=el.checked;save();after&&after();};}
-bindCheck('useCam','useCam',()=>{if(S.useCam&&started)camStart();else camStop();});bindCheck('mirror','mirror',()=>T.v.classList.toggle('mir',S.mirror&&S.facing==='user'));bindCheck('test','test');bindCheck('glow','glow');bindCheck('torch','torch',()=>{if(S.useCam&&started)camStart();});bindCheck('music','music',()=>{if(A.mus)A.mus.gain.value=S.music?0.5:0;});
+bindCheck('useCam','useCam',()=>{if(S.useCam&&started)camStart();else camStop();});bindCheck('mirror','mirror',()=>T.v.classList.toggle('mir',S.mirror&&S.facing==='user'));bindCheck('test','test');bindCheck('glow','glow');bindCheck('ai','ai',()=>{if(S.ai&&T.on)aiInit();});bindCheck('autoThr','autoThr');$('player').value=S.player;$('player').onchange=e=>{S.player=e.target.value;if(S.player==='little')S.ease='easy';if(S.player==='big')S.ease='normal';$('ease').value=S.ease;save();};bindCheck('torch','torch',()=>{if(S.useCam&&started)camStart();});bindCheck('music','music',()=>{if(A.mus)A.mus.gain.value=S.music?0.5:0;});
 $('facing').value=S.facing;$('facing').onchange=e=>{S.facing=e.target.value;save();if(S.useCam&&started)camStart();};
 $('timer').value=String(S.timer);$('timer').onchange=e=>{S.timer=+e.target.value;save();};
 $('keep').onclick=()=>{sessionT=0;if(scene===goodnight)goScene(S.mode==='letters'?'letters':sceneIdx,true);syncPanel();};
@@ -842,7 +912,8 @@ function frameBody(){
   if(NOW-T.fpsT>1000){T.fps=T.frames*1000/(NOW-T.fpsT);T.frames=0;T.fpsT=NOW;}
   if(T.fresh){const p=camToScreen(T.res);if(!camWand.active){camWand.fx.reset();camWand.fy.reset();}wandSeen(camWand,camWand.fx.f(p.x,NOW),camWand.fy.f(p.y,NOW));}
   if(camWand.active&&NOW-camWand.last>320)camWand.active=false;
-  if(!$('panel').hidden){drawThumb($('thumb'),S.mirror&&S.facing==='user');$('camStat').textContent=VER+' · '+(lastErr?'Last error: '+lastErr+' · ':'')+(T.err||(T.on?`Camera on, ${T.capsTxt||''}, ${T.fps|0} fps. Spots: ${T.nBlobs|0}. Bright: ${(T.bright*100).toFixed(2)}% of picture. Tip: ${T.res&&camWand.active?'seen ('+T.res.n+' px)':'not seen'}. Red = tracked, blue = ignored.`:'Camera off'));$('timeLeft').textContent=S.timer?`Play time used ${fmtT(sessionT)} of ${S.timer}:00.`:`Play time used ${fmtT(sessionT)}.`;}
+  try{aiStep();aiHands();autoThr(dt);}catch(e){AI.err=e.message;}
+  if(!$('panel').hidden){drawThumb($('thumb'),S.mirror&&S.facing==='user');$('camStat').textContent=VER+' · '+(lastErr?'Last error: '+lastErr+' · ':'')+(T.err||(T.on?`Camera on, ${T.capsTxt||''}, ${T.fps|0} fps. Spots: ${T.nBlobs|0}. AI: ${!S.ai?'off':AI.st==='on'?AI.dev+' '+(AI.ms|0)+' ms, '+AI.hands.length+' hand(s)':AI.st+(AI.err?' ('+AI.err+')':'')}. Brightness ${S.thr}. Bright: ${(T.bright*100).toFixed(2)}% of picture. Tip: ${T.res&&camWand.active?'seen ('+T.res.n+' px)':'not seen'}. Red = tracked, blue = ignored.`:'Camera off'));$('timeLeft').textContent=S.timer?`Play time used ${fmtT(sessionT)} of ${S.timer}:00.`:`Play time used ${fmtT(sessionT)}.`;}
   if(!started){time+=dt;if(!scene)setScene(bubbles);scene.update(dt);scene.draw();drawP();updP(dt);return;}
   if(!paused){
     time+=dt;sessionT+=dt;
@@ -850,7 +921,7 @@ function frameBody(){
       if(w.mv>0.5*U){const n=Math.min(4,1+w.mv/(3*U))|0;for(let i=0;i<n;i++){const f=i/n;emit(w.lx+(w.x-w.lx)*f,w.ly+(w.y-w.ly)*f,1,{hue:w.src==='cam'?(time*90)%360:w.hue,hj:20,smin:1,smax:6,lmin:0.4,lmax:0.9,szmin:0.5,szmax:1});}if(w.mv>2*U)sfx.tick();}
       if(!trans){const g=detect(w);if(g)fire(g,w);scene.hover(w,dt);}
       for(let i=0;i<S.friends&&i<41;i++){const s=friendSlot(i,S.friends);if(i>=S.friends-8&&dist(w.x,w.y,s.x,s.y)<s.r*2){if(friendNear[i]<=0)sfx.giggle();friendNear[i]=0.8;}}}
-    for(const w of [camWand,...touchWands.values()])if(!w.active&&w.pend&&!trans){const g=pendCheck(w);if(g)fire(g,w);}
+    for(const w of [camWand,...handWands,...touchWands.values()])if(!w.active&&w.pend&&!trans){const g=pendCheck(w);if(g)fire(g,w);}
     for(let i=0;i<41;i++)friendNear[i]=Math.max(0,friendNear[i]-dt);
     scene.update(dt);sceneT+=dt;updFlyers(dt);updHelper(dt);updTrans(dt);updP(dt);gestFlash=Math.max(0,gestFlash-dt);
     if(scene!==goodnight&&!trans){if(S.timer&&sessionT>=S.timer*60)goScene('night-night');else if(scene!==letters){if(S.mode==='letters'){if(scene.score>=Math.min(scene.goal,8)||sceneT>80)goScene('letters');}else if(scene.score>=scene.goal||sceneT>180)goScene((sceneIdx+1)%ROT_N);}}
@@ -862,7 +933,7 @@ function frameBody(){
 }
 addEventListener('resize',resize);
 resize();setScene(bubbles);frame();
-window.__wp={letters,LET,S,T,camWand,get scene(){return scene},get sceneIdx(){return sceneIdx},goScene,get lastGesture(){return lastGesture},detect,makeWand};
+window.__wp={AI,handWands,letters,LET,S,T,camWand,get scene(){return scene},get sceneIdx(){return sceneIdx},goScene,get lastGesture(){return lastGesture},detect,makeWand};
 }
 </script>
 </body>
