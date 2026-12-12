@@ -13,7 +13,8 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font:16px/1.4 -apple-system,system-ui,sans-serif}
 canvas#c{position:fixed;inset:0;display:block}
 #sa{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);visibility:hidden}
-#cam{position:fixed;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);width:120px;height:90px;object-fit:cover;opacity:.45;border-radius:12px;border:2px solid rgba(255,255,255,.7);pointer-events:none;z-index:4;display:none;background:#000}
+#cam{position:fixed;left:0;bottom:0;width:4px;height:3px;opacity:.02;pointer-events:none;z-index:1;display:none}
+#sil{position:fixed;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);width:200px;height:150px;border-radius:14px;border:3px solid rgba(255,255,255,.85);pointer-events:none;z-index:4;display:none;box-shadow:0 4px 16px rgba(0,0,0,.35)}
 #cam.mir{transform:scaleX(-1)}
 #camBtn{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 90px);transform:translateX(-50%);z-index:9;display:none;font:bold 22px -apple-system,system-ui,sans-serif;padding:16px 26px;border-radius:18px;border:0;background:#ffd23d;color:#222;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #note{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);z-index:8;max-width:min(90vw,640px);background:rgba(20,16,50,.88);color:#fff;font:15px/1.4 -apple-system,system-ui,sans-serif;padding:10px 16px;border-radius:14px;text-align:center;pointer-events:none;display:none}
@@ -49,6 +50,7 @@ canvas#c{position:fixed;inset:0;display:block}
 <div id="sa"></div>
 <div id="note"></div>
 <button id="camBtn" type="button">📷 Tap to turn on camera</button>
+<canvas id="sil" width="160" height="120"></canvas>
 <video id="cam" playsinline muted autoplay></video>
 <div id="start">
   <button id="go" aria-label="Play"><svg viewBox="0 0 100 100"><path d="M50 8l11 27 29 2-22 19 7 29-25-16-25 16 7-29L10 37l29-2z" fill="#ffd23d" stroke="#c71f1f" stroke-width="4" stroke-linejoin="round"/></svg></button>
@@ -110,7 +112,7 @@ canvas#c{position:fixed;inset:0;display:block}
 <script>
 {
 'use strict';
-const VER='v5';
+const VER='v6';
 const $=id=>document.getElementById(id);
 const cv=$('c'), ctx=cv.getContext('2d');
 const TAU=Math.PI*2;
@@ -281,7 +283,8 @@ function pendCheck(w){
 /* ---------- camera tracker ---------- */
 const T={on:false,v:$('cam'),w:160,h:120,res:null,fresh:false,frames:0,fps:0,fpsT:0,bright:0,err:'',lastVT:-1,cand:null,data:null};
 T.pc=document.createElement('canvas');T.pc.width=T.w;T.pc.height=T.h;T.px=T.pc.getContext('2d',{willReadFrequently:true});
-const NPX=T.w*T.h;T.hot=new Float32Array(NPX);T.mask=new Uint8Array(NPX);T.raw=new Uint8Array(NPX);T.bm=new Uint8Array(NPX);T.lab=new Int32Array(NPX);T.stack=new Int32Array(NPX);
+const NPX=T.w*T.h;T.hot=new Float32Array(NPX);T.mask=new Uint8Array(NPX);T.raw=new Uint8Array(NPX);T.bm=new Uint8Array(NPX);T.lab=new Int32Array(NPX);T.stack=new Int32Array(NPX);T.bg=new Float32Array(NPX);T.sil=new Uint8Array(NPX);T.bgN=0;
+const silC=$('sil'),silX=silC.getContext('2d'),silImg=silX.createImageData(160,120);
 let camGen=0;
 function camStage(m){T.stage=m;T.stageAt=performance.now();}
 async function camStart(){
@@ -299,7 +302,7 @@ async function camStart(){
   if(gen!==camGen){st.getTracks().forEach(t=>t.stop());return;}
   camStage('camera allowed, starting picture');
   const v=T.v;v.muted=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.srcObject=st;T.stream=st;
-  v.style.display='block';v.classList.toggle('mir',S.mirror&&S.facing==='user');
+  v.style.display='block';silC.style.display='block';T.bgN=0;
   const pp=v.play();if(pp&&pp.catch)pp.catch(e=>{T.playErr=e&&e.name;});
   T.on=true;T.err='';T.hot.fill(0);T.learn=20;T.total=0;T.startAt=performance.now();T.newFrame=true;
   if(v.requestVideoFrameCallback&&!T.rvfcOn){T.rvfcOn=true;const cb=()=>{T.newFrame=true;v.requestVideoFrameCallback(cb);};v.requestVideoFrameCallback(cb);}
@@ -311,12 +314,12 @@ function camStatus(){
   let m='Camera ('+VER+'): '+T.stage+'… '+(sec|0)+'s';
   if(T.perm)m+=' · permission: '+T.perm;
   if(T.on)m+=' · video '+T.v.readyState+'/'+T.v.videoWidth+(T.playErr?' · play: '+T.playErr:'');
-  if(sec>6){m+=T.on?' · No picture yet. Tap the button.':' · No Allow box? Tap the button. If still stuck: aA → Website Settings → Camera: Allow, reload.';$('camBtn').style.display='block';}
+  if(sec>6){m+=T.on?' · No picture yet. Tap the button.':(/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)?' · Tap the button.':' · Safari is blocking the camera. iPad Settings app → Apps → Safari → Camera → Allow (and Website Settings → Camera: Allow). Then reload. Or use Chrome.');$('camBtn').style.display='block';}
   showNote(m,2);
   if(sec>40)T.starting=0;
 }
 let noteT=0;function showNote(m,sec){const n=$('note');n.textContent=m;n.style.display='block';noteT=performance.now()+(sec||4)*1000;}
-function camStop(){if(T.stream){T.stream.getTracks().forEach(t=>t.stop());T.stream=null;}T.on=false;T.res=null;camWand.active=false;T.v.style.display='none';}
+function camStop(){if(T.stream){T.stream.getTracks().forEach(t=>t.stop());T.stream=null;}T.on=false;T.res=null;camWand.active=false;T.v.style.display='none';silC.style.display='none';}
 function camProcess(){
   T.fresh=false;const v=T.v;if(!T.on)return;if(v.readyState<2||!v.videoWidth){if(v.paused&&NOW-(T.lastPlayTry||0)>1000){T.lastPlayTry=NOW;v.play().catch(()=>{});}return;}
   if(T.rvfcOn){if(!T.newFrame)return;T.newFrame=false;}else{if(NOW-(T.lastProc||0)<30)return;T.lastProc=NOW;}
@@ -325,6 +328,7 @@ function camProcess(){
   const thr=S.thr,lo=thr-40,hot=T.hot,bm=T.bm,raw=T.raw,mask=T.mask;let nb=0;
   for(let i=0,j=0;i<NPX;i++,j+=4){const r=d[j],g=d[j+1],b=d[j+2];const mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b);const br=(mx>=thr&&mn>=lo)?1:0;raw[i]=br;hot[i]=T.learn>0?Math.max(hot[i]*0.993+br*0.007,br):hot[i]*0.993+br*0.007;bm[i]=(br&&hot[i]<0.5&&!mask[i])?1:0;nb+=br;}
   T.bright=nb/NPX;if(T.learn>0)T.learn--;
+  silhouette(d);
   // connected blobs
   const lab=T.lab,st=T.stack;lab.fill(0);let id=0,best=null,bestS=-1e9;const L=T.res&&NOW-camWand.last<400?T.res:null;
   for(let i=0;i<NPX;i++){if(!bm[i]||lab[i])continue;id++;let sp=0,n=0,sx=0,sy=0;st[sp++]=i;lab[i]=id;
@@ -338,6 +342,22 @@ function camProcess(){
   if(best&&L&&dist(best.x,best.y,L.x,L.y)>0.35){if(T.cand&&dist(best.x,best.y,T.cand.x,T.cand.y)<0.1){T.cand=null;}else{T.cand=best;best=null;}}
   if(best){T.res=best;T.fresh=true;}
   T.frames++;T.total=(T.total||0)+1;
+}
+// DDR-style view: grey background, white where the body differs from the learned empty room / moves
+function silhouette(d){
+  const bg=T.bg,sil=T.sil,o=silImg.data,w=T.w,first=T.bgN<1;let moving=0;
+  for(let i=0,j=0;i<NPX;i++,j+=4){const g=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+    if(first){bg[i]=g;continue;}
+    const df=Math.abs(g-bg[i]);const on=df>28;sil[i]=on?(sil[i]<6?sil[i]+2:8):(sil[i]>0?sil[i]-1:0);moving+=on;
+    bg[i]+=(g-bg[i])*(on?0.004:0.03);}
+  T.bgN++;if(first)return;
+  const mir=S.mirror&&S.facing==='user';
+  for(let y=0;y<T.h;y++)for(let x=0;x<w;x++){const i=y*w+x,sx=mir?w-1-x:x,j=(y*w+sx)*4;
+    // smooth edges: count neighbours
+    let c=sil[i]>3?1:0;if(x>0&&x<w-1&&y>0&&y<T.h-1)c=((sil[i]>3)+(sil[i-1]>3)+(sil[i+1]>3)+(sil[i-w]>3)+(sil[i+w]>3))>=3?1:0;
+    const v=c?255:110;o[j]=v;o[j+1]=v;o[j+2]=c?255:118;o[j+3]=255;}
+  silX.putImageData(silImg,0,0);
+  if(T.res&&camWand.active){const x=(mir?1-T.res.x:T.res.x)*w,y=T.res.y*T.h;silX.fillStyle='#ffd23d';silX.strokeStyle='#ff3b6b';silX.lineWidth=2;silX.beginPath();silX.arc(x,y,6,0,Math.PI*2);silX.fill();silX.stroke();}
 }
 function camToScreen(r){let nx=r.x,ny=r.y;if(S.mirror&&S.facing==='user')nx=1-nx;const k=S.reach;nx=0.5+(nx-0.5)*k;ny=0.5+(ny-0.5)*k;return {x:clamp(nx,0,1)*W,y:clamp(ny,0,1)*H};}
 function ignoreNow(){for(let y=0;y<T.h;y++)for(let x=0;x<T.w;x++){if(!T.raw[y*T.w+x])continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<T.w&&yy<T.h)T.mask[yy*T.w+xx]=1;}}}
