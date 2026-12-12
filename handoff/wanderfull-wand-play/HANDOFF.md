@@ -12,7 +12,7 @@
   - **Direction:** the star only moves forward, along the path, while the wand moves the way the stroke goes. Tracing backwards does nothing.
   - **Easy mode:** a wide path, the default.
   - **Help:** after 6 s with no progress, the star demonstrates the stroke and the iPad says "Follow the star!"
-  - **Reward:** a finished letter turns gold and smiles, the iPad says "B! B is for balloon!", and that word's pictures bounce around to be popped.
+  - **Reward:** a finished letter turns gold and smiles, the iPad says "B! B is for baseball!", and that word's pictures bounce around to be popped.
   - **Breaks:** every 3 letters there is a short free-play break, then back to letters. One pass through A–Z takes about 30 minutes.
 - **Free-play scenes:** soccer goals, race cars, hero city (zap silly space rocks), robot crates and laser power drawing. Pointing at things makes them react. The friends are original action figures: a caped hero, a robot, a dino and an astronaut.
 - **Big moves:** wave, circle, swoosh up and swoosh down cast big effects. A swoosh only counts once the wand stops or the tip disappears, so a circle in progress isn't mistaken for one.
