@@ -50,7 +50,7 @@ canvas#c{position:fixed;inset:0;display:block}
 <div id="sa"></div>
 <div id="note"></div>
 <button id="camBtn" type="button">📷 Tap to turn on camera</button>
-<canvas id="sil" width="160" height="120"></canvas>
+<canvas id="sil" width="320" height="240"></canvas>
 <video id="cam" playsinline muted autoplay></video>
 <div id="start">
   <button id="go" aria-label="Play"><svg viewBox="0 0 100 100"><path d="M50 8l11 27 29 2-22 19 7 29-25-16-25 16 7-29L10 37l29-2z" fill="#ffd23d" stroke="#c71f1f" stroke-width="4" stroke-linejoin="round"/></svg></button>
@@ -74,9 +74,12 @@ canvas#c{position:fixed;inset:0;display:block}
   <div class="stat" id="camStat">Camera off</div>
   <label><input type="checkbox" id="useCam"> Use the wand camera</label>
   <button id="camRestart">Restart camera</button>
+  <label><input type="checkbox" id="glow"> Screen light (white frame lights up the wand tip, best within 1–2 m)</label>
+  <label><input type="checkbox" id="torch"> iPhone back camera: turn on flashlight (best way to light the wand)</label>
+  <div class="stat">Tips: put a light right beside the camera (selfie ring light around it is best). Turn off Center Stage in Control Center. Dim lamps behind him.</div>
   <label>Camera <select id="facing"><option value="user">Front (selfie) camera</option><option value="environment">Back camera</option></select></label>
   <label><input type="checkbox" id="mirror"> Mirror left and right</label>
-  <label>Brightness needed <input type="range" id="thr" min="200" max="255" step="1"><span class="v" id="thrV"></span></label>
+  <label>Brightness needed <input type="range" id="thr" min="150" max="255" step="1"><span class="v" id="thrV"></span></label>
   <label>Reach <input type="range" id="reach" min="1" max="3" step="0.1"><span class="v" id="reachV"></span></label>
   <p>Reach: higher means small wand moves cover the whole screen.</p>
   <div class="row"><button id="ignore">Ignore lights the camera sees now</button><button id="clearIgnore">Clear ignored</button></div>
@@ -112,7 +115,7 @@ canvas#c{position:fixed;inset:0;display:block}
 <script>
 {
 'use strict';
-const VER='v6';
+const VER='v7';
 const $=id=>document.getElementById(id);
 const cv=$('c'), ctx=cv.getContext('2d');
 const TAU=Math.PI*2;
@@ -123,8 +126,9 @@ let time=0, NOW=performance.now(), started=false, paused=false;
 
 /* ---------- settings ---------- */
 const STORE='wanderfull-wandplay-v1';
-const S=Object.assign({thr:246,reach:1.7,mirror:true,facing:'user',useCam:true,vol:0.8,music:true,timer:30,test:false,stars:0,friends:0,mode:'letters',letter:0,lettersDone:0,ease:'easy',speech:true},(()=>{try{return JSON.parse(localStorage.getItem(STORE))||{}}catch(e){return {}}})());
+const S=Object.assign({thr:205,reach:1.7,mirror:true,facing:'user',useCam:true,vol:0.8,music:true,timer:30,test:false,stars:0,friends:0,mode:'letters',letter:0,lettersDone:0,ease:'easy',speech:true,torch:true,glow:false},(()=>{try{return JSON.parse(localStorage.getItem(STORE))||{}}catch(e){return {}}})());
 let saveT=0;
+if((S.ver|0)<7){S.ver=7;S.thr=205;}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S))}catch(e){}}
 
 function readSA(){const cs=getComputedStyle($('sa'));SA={l:parseFloat(cs.paddingLeft)||0,t:parseFloat(cs.paddingTop)||0,r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0};}
@@ -281,10 +285,10 @@ function pendCheck(w){
 }
 
 /* ---------- camera tracker ---------- */
-const T={on:false,v:$('cam'),w:160,h:120,res:null,fresh:false,frames:0,fps:0,fpsT:0,bright:0,err:'',lastVT:-1,cand:null,data:null};
+const T={on:false,v:$('cam'),w:320,h:240,res:null,fresh:false,frames:0,fps:0,fpsT:0,bright:0,err:'',lastVT:-1,cand:null,data:null};
 T.pc=document.createElement('canvas');T.pc.width=T.w;T.pc.height=T.h;T.px=T.pc.getContext('2d',{willReadFrequently:true});
 const NPX=T.w*T.h;T.hot=new Float32Array(NPX);T.mask=new Uint8Array(NPX);T.raw=new Uint8Array(NPX);T.bm=new Uint8Array(NPX);T.lab=new Int32Array(NPX);T.stack=new Int32Array(NPX);T.bg=new Float32Array(NPX);T.sil=new Uint8Array(NPX);T.bgN=0;
-const silC=$('sil'),silX=silC.getContext('2d'),silImg=silX.createImageData(160,120);
+const silC=$('sil'),silX=silC.getContext('2d'),silImg=silX.createImageData(T.w,T.h);T.lum=new Uint8Array(NPX);T.ii=new Uint32Array((T.w+1)*(T.h+1));T.trk=null;T.acq=[];
 let camGen=0;
 function camStage(m){T.stage=m;T.stageAt=performance.now();}
 async function camStart(){
@@ -294,7 +298,7 @@ async function camStart(){
   T.starting=performance.now();camStage('asking for camera');
   try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'camera'}).then(r=>{T.perm=r.state;}).catch(()=>{});}catch(e){}
   let st=null;
-  try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing}});}
+  try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing,width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}}});}
   catch(e){if(gen!==camGen)return;camStage('retrying');try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:true});}catch(e2){
     if(gen!==camGen)return;const n=(e2&&e2.name)||(e&&e.name)||'error';T.starting=0;
     T.err=n==='NotAllowedError'?'Camera blocked. Tap aA in the address bar, then Website Settings, then Camera: Allow. Then reload.':n==='NotReadableError'?'Camera busy. Close FaceTime or other camera apps, then reload.':'Camera error: '+n+'. Reload the page and try again.';
@@ -303,8 +307,9 @@ async function camStart(){
   camStage('camera allowed, starting picture');
   const v=T.v;v.muted=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.srcObject=st;T.stream=st;
   v.style.display='block';silC.style.display='block';T.bgN=0;
+  try{const tr=st.getVideoTracks()[0];T.track=tr;const c=tr.getCapabilities?tr.getCapabilities():{};T.caps=c;const se=tr.getSettings?tr.getSettings():{};T.capsTxt=`${se.width||'?'}x${se.height||'?'} @${se.frameRate?Math.round(se.frameRate):'?'}fps`+(c.torch?' · torch available':'');T.torchOn=false;}catch(e){}
   const pp=v.play();if(pp&&pp.catch)pp.catch(e=>{T.playErr=e&&e.name;});
-  T.on=true;T.err='';T.hot.fill(0);T.learn=20;T.total=0;T.startAt=performance.now();T.newFrame=true;
+  T.on=true;T.err='';T.trk=null;T.acq=[];T.bgN=0;T.total=0;T.startAt=performance.now();T.newFrame=true;
   if(v.requestVideoFrameCallback&&!T.rvfcOn){T.rvfcOn=true;const cb=()=>{T.newFrame=true;v.requestVideoFrameCallback(cb);};v.requestVideoFrameCallback(cb);}
 }
 // live status while the camera starts
@@ -322,31 +327,56 @@ let noteT=0;function showNote(m,sec){const n=$('note');n.textContent=m;n.style.d
 function camStop(){if(T.stream){T.stream.getTracks().forEach(t=>t.stop());T.stream=null;}T.on=false;T.res=null;camWand.active=false;T.v.style.display='none';silC.style.display='none';}
 function camProcess(){
   T.fresh=false;const v=T.v;if(!T.on)return;if(v.readyState<2||!v.videoWidth){if(v.paused&&NOW-(T.lastPlayTry||0)>1000){T.lastPlayTry=NOW;v.play().catch(()=>{});}return;}
-  if(T.rvfcOn){if(!T.newFrame)return;T.newFrame=false;}else{if(NOW-(T.lastProc||0)<30)return;T.lastProc=NOW;}
+  if(T.rvfcOn){if(!T.newFrame)return;T.newFrame=false;}else{if(NOW-(T.lastProc||0)<15)return;T.lastProc=NOW;}
   if(v.paused){v.play().catch(()=>{});}
-  T.px.drawImage(v,0,0,T.w,T.h);const d=T.px.getImageData(0,0,T.w,T.h).data;T.data=d;
-  const thr=S.thr,lo=thr-40,hot=T.hot,bm=T.bm,raw=T.raw,mask=T.mask;let nb=0;
-  for(let i=0,j=0;i<NPX;i++,j+=4){const r=d[j],g=d[j+1],b=d[j+2];const mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b);const br=(mx>=thr&&mn>=lo)?1:0;raw[i]=br;hot[i]=T.learn>0?Math.max(hot[i]*0.993+br*0.007,br):hot[i]*0.993+br*0.007;bm[i]=(br&&hot[i]<0.5&&!mask[i])?1:0;nb+=br;}
-  T.bright=nb/NPX;if(T.learn>0)T.learn--;
+  // torch (iPhone rear camera) once frames flow
+  if(S.torch&&!T.torchOn&&T.caps&&T.caps.torch&&T.total>3){T.torchOn=true;T.track.applyConstraints({advanced:[{torch:true}]}).catch(()=>{T.torchOn=false;});}
+  const w=T.w,h=T.h;
+  T.px.drawImage(v,0,0,w,h);const d=T.px.getImageData(0,0,w,h).data;T.data=d;
+  const thr=S.thr,lo=thr-60,bg=T.bg,bm=T.bm,raw=T.raw,mask=T.mask,lum=T.lum,ii=T.ii,W1=w+1;let nb=0;
+  // luminance + integral image (for local contrast)
+  for(let y=0,i=0,j=0;y<h;y++){let rs=0;const row=(y+1)*W1,prev=y*W1;
+    for(let x=0;x<w;x++,i++,j+=4){const g=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;lum[i]=g;rs+=g;ii[row+x+1]=ii[prev+x+1]+rs;}}
+  const R=7,ready=T.bgN>2;
+  for(let y=0,i=0,j=0;y<h;y++){const y0=Math.max(0,y-R),y1=Math.min(h,y+R+1);
+    for(let x=0;x<w;x++,i++,j+=4){const g=lum[i];if(g<lo){raw[i]=0;bm[i]=0;continue;}
+      const r=d[j],gg=d[j+1],b=d[j+2],mx=r>gg?(r>b?r:b):(gg>b?gg:b),mn=r<gg?(r<b?r:b):(gg<b?gg:b);
+      const br=(mx>=thr&&mn>=lo)?1:0;raw[i]=br;nb+=br;if(!br||mask[i]){bm[i]=0;continue;}
+      const x0=Math.max(0,x-R),x1=Math.min(w,x+R+1);const loc=(ii[y1*W1+x1]-ii[y0*W1+x1]-ii[y1*W1+x0]+ii[y0*W1+x0])/((x1-x0)*(y1-y0));
+      // bright spot on a darker surround, and not part of the learned (static) room
+      bm[i]=(g-loc>=30&&(!ready||g-bg[i]>=22||(T.trk&&Math.abs(x-T.trk.x)<20&&Math.abs(y-T.trk.y)<20)))?1:0;}}
+  T.bright=nb/NPX;
   silhouette(d);
-  // connected blobs
-  const lab=T.lab,st=T.stack;lab.fill(0);let id=0,best=null,bestS=-1e9;const L=T.res&&NOW-camWand.last<400?T.res:null;
-  for(let i=0;i<NPX;i++){if(!bm[i]||lab[i])continue;id++;let sp=0,n=0,sx=0,sy=0;st[sp++]=i;lab[i]=id;
-    while(sp){const k=st[--sp];const x=k%T.w,y=(k/T.w)|0;n++;sx+=x;sy+=y;
-      if(x>0&&bm[k-1]&&!lab[k-1]){lab[k-1]=id;st[sp++]=k-1;}if(x<T.w-1&&bm[k+1]&&!lab[k+1]){lab[k+1]=id;st[sp++]=k+1;}
-      if(y>0&&bm[k-T.w]&&!lab[k-T.w]){lab[k-T.w]=id;st[sp++]=k-T.w;}if(y<T.h-1&&bm[k+T.w]&&!lab[k+T.w]){lab[k+T.w]=id;st[sp++]=k+T.w;}}
-    if(n>NPX*0.03)continue;
-    const bx=sx/n+0.5,by=sy/n+0.5;let s=n<=24?n:24-(n-24)*0.8;if(L)s-=dist(bx,by,L.x*T.w,L.y*T.h)*0.6;
-    if(s>bestS){bestS=s;best={x:bx/T.w,y:by/T.h,n};}}
-  // jump rejection: a big jump must be confirmed by the next frame
-  if(best&&L&&dist(best.x,best.y,L.x,L.y)>0.35){if(T.cand&&dist(best.x,best.y,T.cand.x,T.cand.y)<0.1){T.cand=null;}else{T.cand=best;best=null;}}
-  if(best){T.res=best;T.fresh=true;}
+  // blobs
+  const lab=T.lab,st=T.stack;lab.fill(0);let id=0;const blobs=[];
+  for(let i=0;i<NPX;i++){if(!bm[i]||lab[i])continue;id++;let sp=0,n=0,sx=0,sy=0,x0=1e9,x1=-1,y0=1e9,y1=-1,pk=0;st[sp++]=i;lab[i]=id;
+    while(sp){const k=st[--sp];const x=k%w,y=(k/w)|0;n++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(lum[k]>pk)pk=lum[k];
+      if(x>0&&bm[k-1]&&!lab[k-1]){lab[k-1]=id;st[sp++]=k-1;}if(x<w-1&&bm[k+1]&&!lab[k+1]){lab[k+1]=id;st[sp++]=k+1;}
+      if(y>0&&bm[k-w]&&!lab[k-w]){lab[k-w]=id;st[sp++]=k-w;}if(y<h-1&&bm[k+w]&&!lab[k+w]){lab[k+w]=id;st[sp++]=k+w;}}
+    if(n>400)continue;const bw=x1-x0+1,bh=y1-y0+1,asp=Math.max(bw,bh)/Math.min(bw,bh),fill=n/(bw*bh);
+    if(asp>8||(asp>2.5&&fill<0.25))continue;            // allow motion streaks, reject thin lines/edges
+    blobs.push({x:sx/n+0.5,y:sy/n+0.5,n,asp});}
+  T.nBlobs=blobs.length;
+  // tracker: alpha-beta with gated search; new tracks need 3 consistent frames
+  let meas=null;const tk=T.trk;
+  if(tk){const px=tk.x+tk.vx,py=tk.y+tk.vy,sp=Math.hypot(tk.vx,tk.vy),gate=Math.min(120,24+1.5*sp)*Math.pow(1.5,tk.miss);let bd=1e9;
+    for(const b of blobs){const dd=Math.hypot(b.x-px,b.y-py);if(dd<gate){const sc=dd-Math.min(b.n,30)*0.3;if(sc<bd){bd=sc;meas=b;}}}
+    if(meas){const rx=meas.x-px,ry=meas.y-py;tk.x=px+0.85*rx;tk.y=py+0.85*ry;tk.vx+=0.4*rx;tk.vy+=0.4*ry;tk.miss=0;tk.n=meas.n;}
+    else{tk.miss++;tk.vx*=0.7;tk.vy*=0.7;tk.x+=tk.vx;tk.y+=tk.vy;if(tk.miss>5)T.trk=null;}}
+  if(!T.trk&&T.bgN>5){// acquisition: prefer small round blobs; must persist (moving or not) for 3 frames
+    const acq=T.acq,next=[];
+    for(const b of blobs){let prev=null,pd=40;for(const a of acq){const dd=Math.hypot(a.x-b.x,a.y-b.y);if(dd<pd){pd=dd;prev=a;}}
+      next.push({x:b.x,y:b.y,n:b.n,c:prev?prev.c+1:1,vx:prev?b.x-prev.x:0,vy:prev?b.y-prev.y:0});}
+    T.acq=next.slice(0,40);let best=null,bs=-1e9;
+    for(const a of T.acq){if(a.c<3)continue;const sc=(a.n<=30?a.n:30-(a.n-30)*0.3)+Math.min(20,Math.hypot(a.vx,a.vy)*2);if(sc>bs){bs=sc;best=a;}}
+    if(best){T.trk={x:best.x,y:best.y,vx:best.vx,vy:best.vy,miss:0,n:best.n};meas=best;T.acq=[];}}
+  if(meas&&T.trk){T.res={x:T.trk.x/w,y:T.trk.y/h,n:T.trk.n};T.fresh=true;}
   T.frames++;T.total=(T.total||0)+1;
 }
 // DDR-style view: grey background, white where the body differs from the learned empty room / moves
 function silhouette(d){
   const bg=T.bg,sil=T.sil,o=silImg.data,w=T.w,first=T.bgN<1;let moving=0;
-  for(let i=0,j=0;i<NPX;i++,j+=4){const g=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  const lum=T.lum;for(let i=0,j=0;i<NPX;i++,j+=4){const g=lum[i];
     if(first){bg[i]=g;continue;}
     const df=Math.abs(g-bg[i]);const on=df>28;sil[i]=on?(sil[i]<6?sil[i]+2:8):(sil[i]>0?sil[i]-1:0);moving+=on;
     bg[i]+=(g-bg[i])*(on?0.004:0.03);}
@@ -357,7 +387,7 @@ function silhouette(d){
     let c=sil[i]>3?1:0;if(x>0&&x<w-1&&y>0&&y<T.h-1)c=((sil[i]>3)+(sil[i-1]>3)+(sil[i+1]>3)+(sil[i-w]>3)+(sil[i+w]>3))>=3?1:0;
     const v=c?255:110;o[j]=v;o[j+1]=v;o[j+2]=c?255:118;o[j+3]=255;}
   silX.putImageData(silImg,0,0);
-  if(T.res&&camWand.active){const x=(mir?1-T.res.x:T.res.x)*w,y=T.res.y*T.h;silX.fillStyle='#ffd23d';silX.strokeStyle='#ff3b6b';silX.lineWidth=2;silX.beginPath();silX.arc(x,y,6,0,Math.PI*2);silX.fill();silX.stroke();}
+  if(T.res&&camWand.active){const x=(mir?1-T.res.x:T.res.x)*w,y=T.res.y*T.h;silX.fillStyle='#ffd23d';silX.strokeStyle='#ff3b6b';silX.lineWidth=2;silX.beginPath();silX.arc(x,y,9,0,Math.PI*2);silX.fill();silX.stroke();}
 }
 function camToScreen(r){let nx=r.x,ny=r.y;if(S.mirror&&S.facing==='user')nx=1-nx;const k=S.reach;nx=0.5+(nx-0.5)*k;ny=0.5+(ny-0.5)*k;return {x:clamp(nx,0,1)*W,y:clamp(ny,0,1)*H};}
 function ignoreNow(){for(let y=0;y<T.h;y++)for(let x=0;x<T.w;x++){if(!T.raw[y*T.w+x])continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<T.w&&yy<T.h)T.mask[yy*T.w+xx]=1;}}}
@@ -778,7 +808,7 @@ function bindCheckLate(id,key){const el=$(id);el.checked=!!S[key];el.onchange=()
 function bindRange(id,key,fmt,after){const el=$(id),v=$(id+'V');el.value=S[key];const show=()=>{if(v)v.textContent=fmt(S[key]);};show();el.oninput=()=>{S[key]=+el.value;show();save();after&&after();};}
 bindRange('thr','thr',x=>x);bindRange('reach','reach',x=>x.toFixed(1)+'×');bindRange('vol','vol',x=>Math.round(x*100)+'%',()=>{if(A.m)A.m.gain.value=S.vol;});
 function bindCheck(id,key,after){const el=$(id);el.checked=!!S[key];el.onchange=()=>{S[key]=el.checked;save();after&&after();};}
-bindCheck('useCam','useCam',()=>{if(S.useCam&&started)camStart();else camStop();});bindCheck('mirror','mirror',()=>T.v.classList.toggle('mir',S.mirror&&S.facing==='user'));bindCheck('test','test');bindCheck('music','music',()=>{if(A.mus)A.mus.gain.value=S.music?0.5:0;});
+bindCheck('useCam','useCam',()=>{if(S.useCam&&started)camStart();else camStop();});bindCheck('mirror','mirror',()=>T.v.classList.toggle('mir',S.mirror&&S.facing==='user'));bindCheck('test','test');bindCheck('glow','glow');bindCheck('torch','torch',()=>{if(S.useCam&&started)camStart();});bindCheck('music','music',()=>{if(A.mus)A.mus.gain.value=S.music?0.5:0;});
 $('facing').value=S.facing;$('facing').onchange=e=>{S.facing=e.target.value;save();if(S.useCam&&started)camStart();};
 $('timer').value=String(S.timer);$('timer').onchange=e=>{S.timer=+e.target.value;save();};
 $('keep').onclick=()=>{sessionT=0;if(scene===goodnight)goScene(S.mode==='letters'?'letters':sceneIdx,true);syncPanel();};
@@ -812,7 +842,7 @@ function frameBody(){
   if(NOW-T.fpsT>1000){T.fps=T.frames*1000/(NOW-T.fpsT);T.frames=0;T.fpsT=NOW;}
   if(T.fresh){const p=camToScreen(T.res);if(!camWand.active){camWand.fx.reset();camWand.fy.reset();}wandSeen(camWand,camWand.fx.f(p.x,NOW),camWand.fy.f(p.y,NOW));}
   if(camWand.active&&NOW-camWand.last>320)camWand.active=false;
-  if(!$('panel').hidden){drawThumb($('thumb'),S.mirror&&S.facing==='user');$('camStat').textContent=VER+' · '+(lastErr?'Last error: '+lastErr+' · ':'')+(T.err||(T.on?`Camera on, ${T.fps|0} fps. Bright: ${(T.bright*100).toFixed(2)}% of picture. Tip: ${T.res&&camWand.active?'seen ('+T.res.n+' px)':'not seen'}. Red = tracked, blue = ignored.`:'Camera off'));$('timeLeft').textContent=S.timer?`Play time used ${fmtT(sessionT)} of ${S.timer}:00.`:`Play time used ${fmtT(sessionT)}.`;}
+  if(!$('panel').hidden){drawThumb($('thumb'),S.mirror&&S.facing==='user');$('camStat').textContent=VER+' · '+(lastErr?'Last error: '+lastErr+' · ':'')+(T.err||(T.on?`Camera on, ${T.capsTxt||''}, ${T.fps|0} fps. Spots: ${T.nBlobs|0}. Bright: ${(T.bright*100).toFixed(2)}% of picture. Tip: ${T.res&&camWand.active?'seen ('+T.res.n+' px)':'not seen'}. Red = tracked, blue = ignored.`:'Camera off'));$('timeLeft').textContent=S.timer?`Play time used ${fmtT(sessionT)} of ${S.timer}:00.`:`Play time used ${fmtT(sessionT)}.`;}
   if(!started){time+=dt;if(!scene)setScene(bubbles);scene.update(dt);scene.draw();drawP();updP(dt);return;}
   if(!paused){
     time+=dt;sessionT+=dt;
@@ -827,7 +857,7 @@ function frameBody(){
     music();if(saveT){saveT=0;save();}
   }
   for(const w of allWands()){w.lx=w.x;w.ly=w.y;}
-  scene.draw();drawP();drawFlyers();drawFriends();drawJar();drawHelper();drawWands();drawTrans();drawTest();
+  scene.draw();drawP();drawFlyers();drawFriends();drawJar();drawHelper();drawWands();drawTrans();if(S.glow&&T.on){const b=Math.max(18,4*U);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,b);ctx.fillRect(0,H-b,W,b);ctx.fillRect(0,0,b,H);ctx.fillRect(W-b,0,b,H);}drawTest();
   if(gearT>=0){gearT+=dt;gear.style.setProperty('--p',Math.min(1,gearT/1.5));if(gearT>=1.5){gearT=-1;gear.style.setProperty('--p',0);openPanel();}}
 }
 addEventListener('resize',resize);
