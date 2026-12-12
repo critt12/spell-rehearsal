@@ -108,7 +108,7 @@ canvas#c{position:fixed;inset:0;display:block}
 <script>
 {
 'use strict';
-const VER='v3';
+const VER='v4';
 const $=id=>document.getElementById(id);
 const cv=$('c'), ctx=cv.getContext('2d');
 const TAU=Math.PI*2;
@@ -284,13 +284,14 @@ async function camStart(){
   camStop();
   if(!window.isSecureContext){T.err='Camera needs a secure page. Open https://critt12.github.io/wand-play/ in Safari.';showNote(T.err,12);return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){T.err='No camera in this browser. Open the page in Safari itself (not inside another app).';showNote(T.err,12);return;}
-  showNote('Starting camera… ('+VER+')',3);
+  showNote('Starting camera… ('+VER+') If Safari asks, tap Allow.',60);const waitT=setTimeout(()=>showNote('Still waiting for the camera. If no Allow box showed: tap aA in the address bar, Website Settings, Camera: Allow, then reload.',20),7000);
   let st=null;
   try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing,width:{ideal:640},height:{ideal:480}}});}
   catch(e){try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:true});}catch(e2){
     const n=(e2&&e2.name)||(e&&e.name)||'error';
     T.err=n==='NotAllowedError'?'Camera blocked. In Safari tap the "aA" button, then Website Settings, then Camera: Allow. Then reload.':n==='NotReadableError'?'Camera busy. Close FaceTime or other camera apps, then reload.':'Camera error: '+n+'. Reload the page and try again.';
-    T.on=false;showNote(T.err,15);return;}}
+    clearTimeout(waitT);T.on=false;showNote(T.err,15);return;}}
+  clearTimeout(waitT);
   const v=T.v;v.muted=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.srcObject=st;T.stream=st;
   v.style.display='block';v.classList.toggle('mir',S.mirror&&S.facing==='user');
   try{await v.play();}catch(e){}
