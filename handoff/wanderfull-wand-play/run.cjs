@@ -22,12 +22,12 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>window.__wp.goScene(0,true));
   await p.waitForTimeout(300);
   const before=await p.evaluate(()=>window.__wp.S.stars);
-  const puffs=await p.evaluate(()=>window.__wp.scene.balls.map(q=>({x:q.x,y:q.y})));
+  const puffs=await p.evaluate(()=>window.__wp.scene.b.map(q=>({x:q.x,y:q.y})));
   for(const q of puffs){ await p.mouse.move(q.x-60,q.y); await p.mouse.down(); await p.mouse.move(q.x,q.y,{steps:6}); await p.mouse.up(); }
   await p.waitForTimeout(1500);
   await p.waitForTimeout(1500); const after=await p.evaluate(()=>window.__wp.S.stars);
-  console.log('touch kicked balls: stars', before,'->',after);
-  const names=['soccer','race','city','robots','laser'];
+  console.log('touch popped bubbles: stars', before,'->',after);
+  const names=['bubbles','fruit','blocks','soccer','race'];
   for(let i=0;i<5;i++){ await p.evaluate(i=>window.__wp.goScene(i,true),i); await p.waitForTimeout(1200);
     if(i===4){ await p.mouse.move(200,300); await p.mouse.down(); for(let k=0;k<40;k++) await p.mouse.move(200+k*15,300+Math.sin(k/4)*120); await p.mouse.up(); }
     await p.screenshot({path:`s${i}-${names[i]}.png`}); }
