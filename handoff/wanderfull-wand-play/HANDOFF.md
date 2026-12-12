@@ -14,7 +14,7 @@
   - **Help:** after 6 s with no progress, the star demonstrates the stroke and the iPad says "Follow the star!"
   - **Reward:** a finished letter turns gold and smiles, the iPad says "B! B is for balloon!", and that word's pictures bounce around to be popped.
   - **Breaks:** every 3 letters there is a short free-play break, then back to letters. One pass through A–Z takes about 30 minutes.
-- **Free-play scenes:** puffball meadow, sleepy stars, flower garden, peekaboo critters and glow painting. Pointing at things makes them react.
+- **Free-play scenes:** soccer goals, race cars, hero city (zap silly space rocks), robot crates and laser power drawing. Pointing at things makes them react. The friends are original action figures: a caped hero, a robot, a dino and an astronaut.
 - **Big moves:** wave, circle, swoosh up and swoosh down cast big effects. A swoosh only counts once the wand stops or the tip disappears, so a circle in progress isn't mistaken for one.
 - **Progress:** a star jar, and a new friend every 10 stars. It's saved under its own key (`wanderfull-wandplay-v1`), so the game's save key is untouched.
 - **Grown-up settings:** hold the round button in the top-right for 1.5 s. Settings include:
@@ -34,12 +34,11 @@ These ran in headless Chromium with a synthetic camera (`mk.py` makes the video)
   - tracing in the correct order and direction then completes the letter (state "party")
   - result: 26/26 PASS, no console errors
 - **`run.cjs`:**
-  - the simulated camera recognized wave, swoosh up and swoosh down
+  - the simulated camera recognized circle, wave and swoosh up, in order
   - the fixed "lamp" was never tracked after the fix
-  - touch pops puffballs and fills the star jar
+  - touch kicks soccer balls into the goal and fills the star jar
   - holding the grown-up button opens the panel
   - no errors
-- **Known gap:** the simulated circle is still sometimes cut off by the clip looping, so circle recognition needs checking on the device.
 
 ## Still unknown
 - Real-world range and angle of the wand tip with a phone flashlight as the light.
