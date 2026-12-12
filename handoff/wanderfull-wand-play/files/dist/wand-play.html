@@ -15,6 +15,7 @@ canvas#c{position:fixed;inset:0;display:block}
 #sa{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);visibility:hidden}
 #cam{position:fixed;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);width:120px;height:90px;object-fit:cover;opacity:.45;border-radius:12px;border:2px solid rgba(255,255,255,.7);pointer-events:none;z-index:4;display:none;background:#000}
 #cam.mir{transform:scaleX(-1)}
+#camBtn{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 90px);transform:translateX(-50%);z-index:9;display:none;font:bold 22px -apple-system,system-ui,sans-serif;padding:16px 26px;border-radius:18px;border:0;background:#ffd23d;color:#222;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #note{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);z-index:8;max-width:min(90vw,640px);background:rgba(20,16,50,.88);color:#fff;font:15px/1.4 -apple-system,system-ui,sans-serif;padding:10px 16px;border-radius:14px;text-align:center;pointer-events:none;display:none}
 #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(circle at 50% 45%,rgba(120,180,255,.3),rgba(5,10,40,.6));z-index:5}
 #go{width:min(42vmin,260px);height:min(42vmin,260px);border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#8fd0ff,#1f6fe0 50%,#0b3d9c);box-shadow:0 0 0 10px rgba(255,60,60,.6),0 0 60px 20px rgba(80,160,255,.7);cursor:pointer;animation:pulse 1.6s ease-in-out infinite}
@@ -47,6 +48,7 @@ canvas#c{position:fixed;inset:0;display:block}
 <canvas id="c"></canvas>
 <div id="sa"></div>
 <div id="note"></div>
+<button id="camBtn" type="button">📷 Tap to turn on camera</button>
 <video id="cam" playsinline muted autoplay></video>
 <div id="start">
   <button id="go" aria-label="Play"><svg viewBox="0 0 100 100"><path d="M50 8l11 27 29 2-22 19 7 29-25-16-25 16 7-29L10 37l29-2z" fill="#ffd23d" stroke="#c71f1f" stroke-width="4" stroke-linejoin="round"/></svg></button>
@@ -108,7 +110,7 @@ canvas#c{position:fixed;inset:0;display:block}
 <script>
 {
 'use strict';
-const VER='v4';
+const VER='v5';
 const $=id=>document.getElementById(id);
 const cv=$('c'), ctx=cv.getContext('2d');
 const TAU=Math.PI*2;
@@ -280,28 +282,43 @@ function pendCheck(w){
 const T={on:false,v:$('cam'),w:160,h:120,res:null,fresh:false,frames:0,fps:0,fpsT:0,bright:0,err:'',lastVT:-1,cand:null,data:null};
 T.pc=document.createElement('canvas');T.pc.width=T.w;T.pc.height=T.h;T.px=T.pc.getContext('2d',{willReadFrequently:true});
 const NPX=T.w*T.h;T.hot=new Float32Array(NPX);T.mask=new Uint8Array(NPX);T.raw=new Uint8Array(NPX);T.bm=new Uint8Array(NPX);T.lab=new Int32Array(NPX);T.stack=new Int32Array(NPX);
+let camGen=0;
+function camStage(m){T.stage=m;T.stageAt=performance.now();}
 async function camStart(){
-  camStop();
+  camStop();const gen=++camGen;$('camBtn').style.display='none';
   if(!window.isSecureContext){T.err='Camera needs a secure page. Open https://critt12.github.io/wand-play/ in Safari.';showNote(T.err,12);return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){T.err='No camera in this browser. Open the page in Safari itself (not inside another app).';showNote(T.err,12);return;}
-  showNote('Starting camera… ('+VER+') If Safari asks, tap Allow.',60);const waitT=setTimeout(()=>showNote('Still waiting for the camera. If no Allow box showed: tap aA in the address bar, Website Settings, Camera: Allow, then reload.',20),7000);
+  T.starting=performance.now();camStage('asking for camera');
+  try{if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'camera'}).then(r=>{T.perm=r.state;}).catch(()=>{});}catch(e){}
   let st=null;
-  try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing,width:{ideal:640},height:{ideal:480}}});}
-  catch(e){try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:true});}catch(e2){
-    const n=(e2&&e2.name)||(e&&e.name)||'error';
-    T.err=n==='NotAllowedError'?'Camera blocked. In Safari tap the "aA" button, then Website Settings, then Camera: Allow. Then reload.':n==='NotReadableError'?'Camera busy. Close FaceTime or other camera apps, then reload.':'Camera error: '+n+'. Reload the page and try again.';
-    clearTimeout(waitT);T.on=false;showNote(T.err,15);return;}}
-  clearTimeout(waitT);
+  try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing}});}
+  catch(e){if(gen!==camGen)return;camStage('retrying');try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:true});}catch(e2){
+    if(gen!==camGen)return;const n=(e2&&e2.name)||(e&&e.name)||'error';T.starting=0;
+    T.err=n==='NotAllowedError'?'Camera blocked. Tap aA in the address bar, then Website Settings, then Camera: Allow. Then reload.':n==='NotReadableError'?'Camera busy. Close FaceTime or other camera apps, then reload.':'Camera error: '+n+'. Reload the page and try again.';
+    T.on=false;showNote(T.err,30);$('camBtn').style.display='block';return;}}
+  if(gen!==camGen){st.getTracks().forEach(t=>t.stop());return;}
+  camStage('camera allowed, starting picture');
   const v=T.v;v.muted=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.srcObject=st;T.stream=st;
   v.style.display='block';v.classList.toggle('mir',S.mirror&&S.facing==='user');
-  try{await v.play();}catch(e){}
+  const pp=v.play();if(pp&&pp.catch)pp.catch(e=>{T.playErr=e&&e.name;});
   T.on=true;T.err='';T.hot.fill(0);T.learn=20;T.total=0;T.startAt=performance.now();T.newFrame=true;
   if(v.requestVideoFrameCallback&&!T.rvfcOn){T.rvfcOn=true;const cb=()=>{T.newFrame=true;v.requestVideoFrameCallback(cb);};v.requestVideoFrameCallback(cb);}
+}
+// live status while the camera starts
+function camStatus(){
+  if(!T.starting)return;const sec=(NOW-T.starting)/1000;
+  if(T.on&&T.total>0){T.starting=0;$('camBtn').style.display='none';showNote('Camera on ('+VER+'). Point the wand at the iPad.',4);return;}
+  let m='Camera ('+VER+'): '+T.stage+'… '+(sec|0)+'s';
+  if(T.perm)m+=' · permission: '+T.perm;
+  if(T.on)m+=' · video '+T.v.readyState+'/'+T.v.videoWidth+(T.playErr?' · play: '+T.playErr:'');
+  if(sec>6){m+=T.on?' · No picture yet. Tap the button.':' · No Allow box? Tap the button. If still stuck: aA → Website Settings → Camera: Allow, reload.';$('camBtn').style.display='block';}
+  showNote(m,2);
+  if(sec>40)T.starting=0;
 }
 let noteT=0;function showNote(m,sec){const n=$('note');n.textContent=m;n.style.display='block';noteT=performance.now()+(sec||4)*1000;}
 function camStop(){if(T.stream){T.stream.getTracks().forEach(t=>t.stop());T.stream=null;}T.on=false;T.res=null;camWand.active=false;T.v.style.display='none';}
 function camProcess(){
-  T.fresh=false;const v=T.v;if(!T.on||v.readyState<2||!v.videoWidth)return;
+  T.fresh=false;const v=T.v;if(!T.on)return;if(v.readyState<2||!v.videoWidth){if(v.paused&&NOW-(T.lastPlayTry||0)>1000){T.lastPlayTry=NOW;v.play().catch(()=>{});}return;}
   if(T.rvfcOn){if(!T.newFrame)return;T.newFrame=false;}else{if(NOW-(T.lastProc||0)<30)return;T.lastProc=NOW;}
   if(v.paused){v.play().catch(()=>{});}
   T.px.drawImage(v,0,0,T.w,T.h);const d=T.px.getImageData(0,0,T.w,T.h).data;T.data=d;
@@ -745,7 +762,8 @@ bindCheck('useCam','useCam',()=>{if(S.useCam&&started)camStart();else camStop();
 $('facing').value=S.facing;$('facing').onchange=e=>{S.facing=e.target.value;save();if(S.useCam&&started)camStart();};
 $('timer').value=String(S.timer);$('timer').onchange=e=>{S.timer=+e.target.value;save();};
 $('keep').onclick=()=>{sessionT=0;if(scene===goodnight)goScene(S.mode==='letters'?'letters':sceneIdx,true);syncPanel();};
-$('camRestart').onclick=()=>{T.okShown=false;camStart();};
+$('camRestart').onclick=()=>{camStart();};
+$('camBtn').onclick=e=>{e.stopPropagation();audioInit();S.useCam=true;save();camStart();};
 $('ignore').onclick=ignoreNow;$('clearIgnore').onclick=()=>T.mask.fill(0);
 $('resetFriends').onclick=()=>{S.stars=0;S.friends=0;S.letter=0;S.lettersDone=0;save();syncPanel();};
 function syncPanel(){$('prog').textContent=`Stars collected: ${S.stars}. Friends made: ${S.friends}. Letters finished: ${S.lettersDone||0}. Next letter: ${LET[S.letter%26].c}.`;}
@@ -769,8 +787,7 @@ function frameBody(){
   NOW=performance.now();let dtms=NOW-lastF;lastF=NOW;const dt=Math.min(0.05,dtms/1000);
   ema=ema*0.95+dtms*0.05;if(ema>40&&DPR>1){slowT+=dt;if(slowT>2){DPR=1;resize();slowT=0;}}else slowT=0;
   // camera
-  try{camProcess();}catch(e){T.camErrN=(T.camErrN||0)+1;if(T.camErrN<3)showErr('camera',e);}if(T.on&&!T.total&&T.startAt&&NOW-T.startAt>4000){T.startAt=0;showNote('Camera is on but gives no picture. Close other camera apps, then reload the page.',12);}
-  if(T.on&&T.total>0&&T.startAt&&NOW-T.startAt<8000&&!T.okShown){T.okShown=true;showNote('Camera on. Point the wand at the iPad.',3);}
+  try{camProcess();}catch(e){T.camErrN=(T.camErrN||0)+1;if(T.camErrN<3)showErr('camera',e);}camStatus();
   if(noteT&&NOW>noteT){noteT=0;$('note').style.display='none';}
   if(NOW-T.fpsT>1000){T.fps=T.frames*1000/(NOW-T.fpsT);T.frames=0;T.fpsT=NOW;}
   if(T.fresh){const p=camToScreen(T.res);if(!camWand.active){camWand.fx.reset();camWand.fy.reset();}wandSeen(camWand,camWand.fx.f(p.x,NOW),camWand.fy.f(p.y,NOW));}
